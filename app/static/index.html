@@ -10,46 +10,14 @@
         localStorage.getItem("color-scheme") ?? "light dark";
     } catch {}
   </script>
-  <meta name="theme-color" content="#166534">
+  <meta name="theme-color" content="#0b4627">
   <title>DNSC e-Clearance Hub</title>
   <link rel="icon" href="/static/icon-192.png" type="image/png">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <!-- Top Bar (hidden on landing view, shown inside portal or minimal theme control) -->
-  <header id="app-topbar" class="topbar hidden">
-    <div class="topbar-inner">
-      <div class="brand-cluster">
-        <div class="brand-crest" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M12 2L3 7v6c0 5.25 3.84 10.14 9 11 5.16-.86 9-5.75 9-11V7l-9-5z"/>
-            <path d="M9 12l2 2 4-4"/>
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">DNSC e-Clearance Hub</h1>
-          <p class="brand-subtitle">Davao del Norte State College</p>
-        </div>
-      </div>
-
-      <div class="topbar-actions">
-        <span id="deadline-pill" class="badge badge-info">Deadline: —</span>
-        <button id="theme-toggle-btn" type="button" class="secondary small" aria-label="Toggle color theme">Theme</button>
-        <span id="user-badge" class="badge badge-cleared hidden"></span>
-        <button id="open-password-btn" type="button" class="secondary small hidden">Password</button>
-        <button id="logout-btn" type="button" class="secondary small hidden">Sign out</button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Global Status Banner -->
-  <div id="global-status" class="toast-banner hidden" role="status" aria-live="polite">
-    <span id="global-status-text"></span>
-    <button id="dismiss-status-btn" type="button" class="ghost small">Dismiss</button>
-  </div>
-
   <!-- ===================================================================== -->
-  <!-- CLEAN DNSC EDITORIAL LANDING VIEW (Zero analytics, zero demo signs)   -->
+  <!-- CLEAN DNSC LANDING PAGE                                               -->
   <!-- ===================================================================== -->
   <main id="auth-view" class="landing-shell">
     <section class="landing-hero" aria-labelledby="landing-heading">
@@ -63,7 +31,6 @@
         <button id="open-login-btn" type="button">Sign in</button>
       </div>
 
-      <!-- Clean DNSC Campus Glass Rotunda Visual -->
       <div class="landing-visual" aria-hidden="true">
         <svg viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
           <defs>
@@ -78,19 +45,14 @@
             </linearGradient>
           </defs>
           <rect width="640" height="400" fill="url(#skyGrad)"/>
-          <!-- Right Wing Facade -->
           <polygon points="270,130 640,185 640,400 270,400" fill="#065f46" fill-opacity="0.55" stroke="#a7f3d0" stroke-opacity="0.3"/>
           <line x1="270" y1="185" x2="640" y2="232" stroke="#a7f3d0" stroke-opacity="0.28" stroke-width="2"/>
           <line x1="270" y1="255" x2="640" y2="294" stroke="#a7f3d0" stroke-opacity="0.28" stroke-width="2"/>
           <line x1="270" y1="325" x2="640" y2="355" stroke="#a7f3d0" stroke-opacity="0.28" stroke-width="2"/>
-          <!-- Central Rotunda Tower -->
           <rect x="115" y="100" width="175" height="300" rx="88" fill="url(#glassGrad)" stroke="#d1fae5" stroke-opacity="0.45" stroke-width="2"/>
-          <!-- Crown Ring -->
           <ellipse cx="202" cy="96" rx="108" ry="38" fill="#a7f3d0" fill-opacity="0.35" stroke="#ecfdf5" stroke-opacity="0.6" stroke-width="2"/>
           <ellipse cx="202" cy="78" rx="92" ry="30" fill="#ecfdf5" fill-opacity="0.45"/>
-          <!-- Emblem Circle -->
           <circle cx="176" cy="48" r="14" fill="#ecfdf5" fill-opacity="0.55" stroke="#065f46" stroke-width="2"/>
-          <!-- Glass Mullions -->
           <line x1="158" y1="125" x2="158" y2="400" stroke="#ecfdf5" stroke-opacity="0.28" stroke-width="2"/>
           <line x1="202" y1="128" x2="202" y2="400" stroke="#ecfdf5" stroke-opacity="0.28" stroke-width="2"/>
           <line x1="246" y1="125" x2="246" y2="400" stroke="#ecfdf5" stroke-opacity="0.28" stroke-width="2"/>
@@ -137,70 +99,168 @@
   </main>
 
   <!-- ===================================================================== -->
-  <!-- AUTHENTICATED PORTAL (Strict Role Views)                              -->
+  <!-- AUTHENTICATED PORTAL FRAME (Deep Forest-Green Sidebar + White Header) -->
   <!-- ===================================================================== -->
-  <div id="portal-view" class="portal-shell hidden">
-    <!-- Staff / Admin Sidebar (Hidden completely for Student role) -->
-    <nav id="staff-sidebar" class="sidebar-nav hidden" aria-label="Staff navigation">
-      <button id="nav-analytics" type="button" class="nav-item" data-view="view-analytics">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
-        <span>Dashboard Analytics</span>
-      </button>
-      <button id="nav-roster" type="button" class="nav-item" data-view="view-roster">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
-        <span>Student Roster</span>
-      </button>
-      <button id="nav-verify" type="button" class="nav-item" data-view="view-verify">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7M14 20h7"/></svg>
-        <span>Verify Clearance Slip</span>
-      </button>
-      <button id="nav-public" type="button" class="nav-item" data-view="view-public">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
-        <span>Posted Bulletin</span>
-      </button>
-      <button id="nav-admin" type="button" class="nav-item hidden" data-view="view-admin">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>System &amp; Imports</span>
-      </button>
-    </nav>
+  <div id="portal-view" class="app-frame hidden">
+    <!-- Left Forest-Green Sidebar -->
+    <aside class="green-sidebar" aria-label="Portal navigation">
+      <div class="sidebar-crest-block">
+        <div class="sidebar-emblem" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M12 2L3 7v6c0 5.25 3.84 10.14 9 11 5.16-.86 9-5.75 9-11V7l-9-5z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="sidebar-brand-main">DNSC</div>
+        <div class="sidebar-brand-sub">e-Clearance Hub</div>
+      </div>
 
-    <main class="workspace-main">
-      <!-- 1. STUDENT DASHBOARD (Strictly accessible to Student role only) -->
-      <section id="view-student" class="hidden" aria-labelledby="student-view-heading">
-        <div class="student-hero" style="margin-block-end: 1.25rem;">
-          <div class="student-hero-top">
-            <div>
-              <span class="landing-college" style="margin:0;">Student Clearance Status</span>
-              <h2 id="student-view-heading" style="margin:0.15rem 0 0; font-size:1.35rem;">—</h2>
-              <p id="student-meta" class="brand-subtitle"></p>
-            </div>
-            <div class="inline-actions">
-              <span id="student-progress-pill" class="badge badge-info">0 of 4 Cleared</span>
-              <span id="student-overall-badge" class="badge badge-info">—</span>
-            </div>
-          </div>
+      <!-- Student-Only Navigation (Zero Analytics) -->
+      <nav id="student-menu" class="sidebar-menu hidden" aria-label="Student menu">
+        <button type="button" class="sidebar-btn" data-view="view-student-dashboard">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-student-clearance">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span>My Clearance</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-student-documents">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg>
+          <span>Documents</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-student-announcements">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+          <span>Announcements</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-student-help">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Help &amp; Support</span>
+        </button>
+      </nav>
 
-          <div id="student-stepper" class="stepper" aria-label="Four-office clearance milestones"></div>
+      <!-- Staff & Admin Navigation -->
+      <nav id="staff-menu" class="sidebar-menu hidden" aria-label="Staff menu">
+        <button type="button" class="sidebar-btn" data-view="view-analytics">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-roster">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/></svg>
+          <span>Student Roster</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-verify">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7M14 20h7"/></svg>
+          <span>Verify Slip</span>
+        </button>
+        <button type="button" class="sidebar-btn" data-view="view-public">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
+          <span>Posted Bulletin</span>
+        </button>
+        <button id="nav-admin" type="button" class="sidebar-btn hidden" data-view="view-admin">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>System &amp; Imports</span>
+        </button>
+      </nav>
+
+      <!-- Bottom Pinned User Footer -->
+      <div class="sidebar-user-footer">
+        <button id="sidebar-account-btn" type="button" class="sidebar-user-btn" title="Account settings">
+          <span id="sidebar-avatar" class="avatar-circle">U</span>
+          <span style="min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+            <span id="sidebar-user-name" style="display:block; font-size:0.84rem; font-weight:700;">—</span>
+            <span id="sidebar-user-role" style="display:block; font-size:0.74rem; opacity:0.78;">—</span>
+          </span>
+        </button>
+        <button id="logout-btn" type="button" class="ghost small" style="color:#ffffff;" aria-label="Sign out">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Right Column -->
+    <div class="main-column">
+      <header class="main-topbar">
+        <div>
+          <p class="topbar-college">Davao del Norte State College</p>
+          <p class="topbar-app-name">DNSC e-Clearance Hub</p>
         </div>
 
-        <div id="student-blocker-box" class="blocker-banner" style="margin-block-end: 1.25rem;"></div>
+        <div class="topbar-right">
+          <button id="theme-toggle-btn" type="button" class="secondary small" aria-label="Toggle color theme">Theme</button>
+          <button id="bell-notice-btn" type="button" class="bell-btn" aria-label="Clearance announcements">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="bell-dot" class="bell-dot"></span>
+          </button>
+          <button id="topbar-avatar-btn" type="button" class="avatar-circle light" style="border:0; cursor:pointer;" aria-label="Account & Password">U</button>
+        </div>
+      </header>
 
-        <div class="slip-layout">
-          <div style="display:grid; gap:1.25rem;">
-            <div id="student-offices-cards" class="office-cards-grid"></div>
+      <main class="content-area">
+        <div id="global-status" class="toast-banner hidden" role="status" aria-live="polite">
+          <span id="global-status-text"></span>
+          <button id="dismiss-status-btn" type="button" class="ghost small">Dismiss</button>
+        </div>
 
-            <div class="card">
-              <div class="card-header" style="margin-block-end:0.5rem;">
-                <div>
-                  <h3 class="card-title">Clearance Schedule &amp; Holidays</h3>
-                  <p id="student-deadline-detail" class="card-subtitle"></p>
-                </div>
-              </div>
-              <div id="student-holidays-pills" class="inline-actions"></div>
+        <!-- ================================================================= -->
+        <!-- STUDENT PORTAL VIEWS (Zero Analytics, Matches Reference Sidebar)  -->
+        <!-- ================================================================= -->
+
+        <!-- Student 1: Dashboard -->
+        <section id="view-student-dashboard" class="hidden" aria-labelledby="st-dash-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="st-dash-heading" class="page-title">Dashboard</h1>
+              <p id="st-dash-subtitle" class="page-subtitle">—</p>
+            </div>
+            <div class="inline-actions">
+              <span id="st-progress-pill" class="badge badge-info">0 of 4 Cleared</span>
+              <span id="st-overall-badge" class="badge badge-info">—</span>
             </div>
           </div>
 
-          <!-- Digital Clearance Slip (Turns ON only when all 4 offices are CLEARED) -->
+          <div class="student-hero" style="margin-block-end: 1.25rem;">
+            <div id="st-stepper" class="stepper" aria-label="Clearance milestones"></div>
+          </div>
+
+          <div id="st-blocker-box" class="blocker-banner" style="margin-block-end: 1.25rem;"></div>
+
+          <div class="notice-card">
+            <div class="notice-card-head">
+              <span class="notice-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Clearance Deadline
+              </span>
+              <span id="st-deadline-date-pill" class="badge badge-info">—</span>
+            </div>
+            <p id="st-dash-deadline-text" class="field-hint" style="margin:0;"></p>
+          </div>
+        </section>
+
+        <!-- Student 2: My Clearance -->
+        <section id="view-student-clearance" class="hidden" aria-labelledby="st-clr-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="st-clr-heading" class="page-title">My Clearance</h1>
+              <p class="page-subtitle">Status and remarks across all four DNSC offices.</p>
+            </div>
+            <span id="st-clr-badge" class="badge badge-info">—</span>
+          </div>
+
+          <div id="st-offices-cards" class="office-cards-grid"></div>
+        </section>
+
+        <!-- Student 3: Documents (QR Clearance Slip) -->
+        <section id="view-student-documents" class="hidden" aria-labelledby="st-doc-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="st-doc-heading" class="page-title">Documents</h1>
+              <p class="page-subtitle">Your official verifiable QR clearance slip for counter presentation.</p>
+            </div>
+          </div>
+
           <aside class="wallet-pass" aria-label="Clearance Slip">
             <div class="wallet-pass-header">
               <div style="display:flex; align-items:center; gap:0.75rem;">
@@ -214,7 +274,6 @@
             </div>
 
             <div class="wallet-pass-body">
-              <!-- Locked State when on HOLD -->
               <div id="slip-locked-state" class="locked-pass-box hidden">
                 <div class="locked-icon-circle" aria-hidden="true">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -227,19 +286,15 @@
                 </p>
               </div>
 
-              <!-- Active State when all 4 offices CLEARED -->
               <div id="slip-active-state" class="hidden" style="display:grid; justify-items:center; gap:0.8rem; inline-size:100%;">
                 <div class="wallet-qr-frame">
                   <img id="slip-qr-img" alt="Verifiable QR clearance slip" src="/static/icon-192.png">
                 </div>
-
                 <div>
                   <div class="field-hint">Verification Short Code</div>
                   <div id="slip-short-code" class="short-code-pill">—</div>
                 </div>
-
-                <div id="slip-pass-meta" class="field-hint">Valid for 1S 2026–2027</div>
-
+                <div id="slip-pass-meta" class="field-hint">—</div>
                 <div class="inline-actions no-print" style="justify-content:center; inline-size:100%;">
                   <button id="copy-code-btn" type="button" class="small">Copy Code</button>
                   <button id="print-slip-btn" type="button" class="secondary small">Print Slip</button>
@@ -250,403 +305,471 @@
               </div>
             </div>
           </aside>
-        </div>
-      </section>
+        </section>
 
-      <!-- 2. STAFF & ADMIN ANALYTICS DASHBOARD -->
-      <section id="view-analytics" class="hidden" aria-labelledby="analytics-heading">
-        <div class="card-header">
-          <div>
-            <h2 id="analytics-heading" class="card-title" style="font-size:1.35rem;">Clearance Analytics Dashboard</h2>
-            <p class="card-subtitle">Real-time completion rates, office bottlenecks, and semester metrics</p>
+        <!-- Student 4: Announcements (Matches Screenshot!) -->
+        <section id="view-student-announcements" class="hidden" aria-labelledby="st-ann-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="st-ann-heading" class="page-title">Announcements</h1>
+              <p class="page-subtitle">Clearance notices for this term.</p>
+            </div>
           </div>
-          <button id="refresh-analytics-btn" type="button" class="secondary small">Refresh</button>
-        </div>
 
-        <div class="kpi-grid" style="margin-block-end: 1.25rem;">
-          <article class="kpi-card">
-            <span class="kpi-label">Completion Rate</span>
-            <span id="kpi-rate" class="kpi-value">—%</span>
-            <div id="kpi-rate-foot" class="kpi-foot">—</div>
-          </article>
-          <article class="kpi-card">
-            <span class="kpi-label">Students on Hold</span>
-            <span id="kpi-hold" class="kpi-value" style="color: var(--hold);">—</span>
-            <div id="kpi-hold-foot" class="kpi-foot">—</div>
-          </article>
-          <article class="kpi-card">
-            <span id="kpi-third-label" class="kpi-label">Outstanding Balances</span>
-            <span id="kpi-third-val" class="kpi-value">—</span>
-            <div id="kpi-third-foot" class="kpi-foot">—</div>
-          </article>
-          <article class="kpi-card">
-            <span class="kpi-label">Audit Chain</span>
-            <span id="kpi-audit-val" class="kpi-value" style="color: var(--ok);">VALID</span>
-            <div id="kpi-audit-foot" class="kpi-foot">—</div>
-          </article>
-        </div>
+          <div id="st-announcements-list" style="display:grid; gap:1rem;"></div>
+        </section>
 
-        <div class="charts-grid" style="margin-block-end: 1.25rem;">
+        <!-- Student 5: Help & Support -->
+        <section id="view-student-help" class="hidden" aria-labelledby="st-help-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="st-help-heading" class="page-title">Help &amp; Support</h1>
+              <p class="page-subtitle">How to resolve clearance holds across DNSC offices.</p>
+            </div>
+          </div>
+
+          <div class="office-cards-grid">
+            <article class="notice-card">
+              <strong class="notice-card-title">Registrar Office</strong>
+              <p class="field-hint" style="margin:0;">Verify enrollment status, LOA re-admission paperwork, or academic record holds at the Registrar's Window.</p>
+            </article>
+            <article class="notice-card">
+              <strong class="notice-card-title">Main Library</strong>
+              <p class="field-hint" style="margin:0;">Return any overdue books and settle library fines at the Circulation Desk. Nightly exports sync automatically.</p>
+            </article>
+            <article class="notice-card">
+              <strong class="notice-card-title">Accounting &amp; Cashier</strong>
+              <p class="field-hint" style="margin:0;">Settle remaining tuition or miscellaneous fee balances at the Cashier Window so your record clears on the next update.</p>
+            </article>
+            <article class="notice-card">
+              <strong class="notice-card-title">Student Affairs (OSA)</strong>
+              <p class="field-hint" style="margin:0;">Return borrowed organization or sports equipment to OSA staff so they can sign off your clearance directly in the Hub.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- STAFF & ADMIN VIEWS (Strictly Staff / Admin Only)                 -->
+        <!-- ================================================================= -->
+
+        <!-- Staff 1: Analytics Dashboard -->
+        <section id="view-analytics" class="hidden" aria-labelledby="analytics-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="analytics-heading" class="page-title">Clearance Analytics</h1>
+              <p class="page-subtitle">Real-time completion rates, office bottlenecks, and semester metrics.</p>
+            </div>
+            <button id="refresh-analytics-btn" type="button" class="secondary small">Refresh</button>
+          </div>
+
+          <div class="kpi-grid" style="margin-block-end: 1.25rem;">
+            <article class="kpi-card">
+              <span class="kpi-label">Completion Rate</span>
+              <span id="kpi-rate" class="kpi-value">—%</span>
+              <div id="kpi-rate-foot" class="kpi-foot">—</div>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Students on Hold</span>
+              <span id="kpi-hold" class="kpi-value" style="color: var(--hold);">—</span>
+              <div id="kpi-hold-foot" class="kpi-foot">—</div>
+            </article>
+            <article class="kpi-card">
+              <span id="kpi-third-label" class="kpi-label">Outstanding Balances</span>
+              <span id="kpi-third-val" class="kpi-value">—</span>
+              <div id="kpi-third-foot" class="kpi-foot">—</div>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Audit Chain</span>
+              <span id="kpi-audit-val" class="kpi-value" style="color: var(--ok);">VALID</span>
+              <div id="kpi-audit-foot" class="kpi-foot">—</div>
+            </article>
+          </div>
+
+          <div class="charts-grid" style="margin-block-end: 1.25rem;">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Overall Status Split</h3>
+                  <p class="card-subtitle">Fully cleared vs. pending offices</p>
+                </div>
+              </div>
+              <div class="donut-wrap">
+                <svg class="donut-svg" viewBox="0 0 120 120" role="img" aria-label="Overall clearance donut chart">
+                  <circle cx="60" cy="60" r="45" fill="none" stroke="var(--hold)" stroke-opacity="0.26" stroke-width="15"></circle>
+                  <circle id="dash-donut-arc" cx="60" cy="60" r="45" fill="none" stroke="var(--ok)" stroke-width="15"
+                          stroke-linecap="round" stroke-dasharray="0 283" transform="rotate(-90 60 60)"></circle>
+                  <text id="dash-donut-pct" x="60" y="57" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">—%</text>
+                  <text x="60" y="74" text-anchor="middle" font-size="10" fill="var(--muted)">CLEARED</text>
+                </svg>
+                <div class="chart-legend" id="dash-donut-legend"></div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Clearance Rate by Office</h3>
+                  <p class="card-subtitle">Completion across all four offices</p>
+                </div>
+              </div>
+              <div id="dash-office-bars" class="bar-list"></div>
+            </article>
+          </div>
+
+          <div class="charts-grid" style="margin-block-end: 1.25rem;">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Progress by Academic Program</h3>
+                  <p class="card-subtitle">Completion rates across BSIT, BSIS, BSCRIM, BSA, and BSED-Math</p>
+                </div>
+              </div>
+              <div id="dash-program-bars" class="bar-list"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Year Level &amp; Daily Hold Summary</h3>
+                  <p class="card-subtitle">Year 1–4 progress and per-office holds</p>
+                </div>
+                <div class="inline-actions">
+                  <button id="dl-hold-txt-btn" type="button" class="secondary small">HOLD .TXT</button>
+                  <button id="dl-hold-json-btn" type="button" class="secondary small">HOLD .JSON</button>
+                </div>
+              </div>
+              <div id="dash-year-bars" class="bar-list" style="margin-block-end: 1rem;"></div>
+              <div id="dash-pipeline-summary" class="inline-actions"></div>
+            </article>
+          </div>
+
           <article class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Overall Status Split</h3>
-                <p class="card-subtitle">Fully cleared vs. pending offices</p>
+                <h3 class="card-title">Recent Clearance Activity</h3>
+                <p class="card-subtitle">Latest sign-offs, holds, slip verifications, and imports</p>
               </div>
             </div>
-            <div class="donut-wrap">
-              <svg class="donut-svg" viewBox="0 0 120 120" role="img" aria-label="Overall clearance donut chart">
-                <circle cx="60" cy="60" r="45" fill="none" stroke="var(--hold)" stroke-opacity="0.26" stroke-width="15"></circle>
-                <circle id="dash-donut-arc" cx="60" cy="60" r="45" fill="none" stroke="var(--ok)" stroke-width="15"
-                        stroke-linecap="round" stroke-dasharray="0 283" transform="rotate(-90 60 60)"></circle>
-                <text id="dash-donut-pct" x="60" y="57" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">—%</text>
-                <text x="60" y="74" text-anchor="middle" font-size="10" fill="var(--muted)">CLEARED</text>
-              </svg>
-              <div class="chart-legend" id="dash-donut-legend"></div>
-            </div>
+            <ul id="dash-activity-list" class="activity-list"></ul>
           </article>
+        </section>
 
-          <article class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Clearance Rate by Office</h3>
-                <p class="card-subtitle">Completion across all four offices</p>
-              </div>
-            </div>
-            <div id="dash-office-bars" class="bar-list"></div>
-          </article>
-        </div>
-
-        <div class="charts-grid" style="margin-block-end: 1.25rem;">
-          <article class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Progress by Academic Program</h3>
-                <p class="card-subtitle">Completion rates across BSIT, BSIS, BSCRIM, BSA, and BSED-Math</p>
-              </div>
-            </div>
-            <div id="dash-program-bars" class="bar-list"></div>
-          </article>
-
-          <article class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Year Level &amp; Daily Hold Summary</h3>
-                <p class="card-subtitle">Year 1–4 progress and per-office holds</p>
-              </div>
-              <div class="inline-actions">
-                <button id="dl-hold-txt-btn" type="button" class="secondary small">HOLD .TXT</button>
-                <button id="dl-hold-json-btn" type="button" class="secondary small">HOLD .JSON</button>
-              </div>
-            </div>
-            <div id="dash-year-bars" class="bar-list" style="margin-block-end: 1rem;"></div>
-            <div id="dash-pipeline-summary" class="inline-actions"></div>
-          </article>
-        </div>
-
-        <article class="card">
+        <!-- Staff 2: Student Roster -->
+        <section id="view-roster" class="card hidden" aria-labelledby="roster-heading">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Recent Clearance Activity</h3>
-              <p class="card-subtitle">Latest sign-offs, holds, slip verifications, and imports</p>
-            </div>
-          </div>
-          <ul id="dash-activity-list" class="activity-list"></ul>
-        </article>
-      </section>
-
-      <!-- 3. STAFF ROSTER & INSPECTOR DRAWER -->
-      <section id="view-roster" class="card hidden" aria-labelledby="roster-heading">
-        <div class="card-header">
-          <div>
-            <h2 id="roster-heading" class="card-title" style="font-size:1.3rem;">Student Clearance Roster</h2>
-            <p id="roster-scope-note" class="card-subtitle">Click any student row to inspect or update clearance for your office</p>
-          </div>
-          <div class="inline-actions">
-            <button id="open-osa-modal-btn" type="button" class="secondary small hidden">+ OSA Record</button>
-            <button id="export-csv-btn" type="button" class="secondary small">CSV</button>
-            <button id="export-json-btn" type="button" class="secondary small">JSON</button>
-            <button id="export-xml-btn" type="button" class="secondary small">XML</button>
-            <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.8rem;">
-              <input id="export-masked-chk" type="checkbox" checked> Mask IDs
-            </label>
-          </div>
-        </div>
-
-        <div class="facet-pills" role="group" aria-label="Quick roster filters">
-          <button type="button" class="facet-pill" data-facet="all" aria-pressed="true">All Students</button>
-          <button type="button" class="facet-pill" data-facet="HOLD" aria-pressed="false">Action Needed (Hold)</button>
-          <button type="button" class="facet-pill" data-facet="CLEARED" aria-pressed="false">Cleared</button>
-          <button type="button" class="facet-pill" data-facet="LOA" aria-pressed="false">LOA</button>
-        </div>
-
-        <search>
-          <div class="filter-bar">
-            <div class="form-group" style="flex:1.6;">
-              <label for="roster-search">Search Name or ID</label>
-              <input id="roster-search" type="search" placeholder="Search by student name or ID…"
-                     autocorrect="off" autocapitalize="none" spellcheck="false">
-            </div>
-            <div id="filter-office-group" class="form-group">
-              <label for="filter-office">Office Focus</label>
-              <select id="filter-office">
-                <option value="">All offices</option>
-                <option value="registrar">Registrar</option>
-                <option value="library">Main Library</option>
-                <option value="accounting">Accounting</option>
-                <option value="student_affairs">Student Affairs</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="filter-program">Program</label>
-              <select id="filter-program">
-                <option value="">All programs</option>
-                <option value="IT">IT</option>
-                <option value="IS">IS</option>
-                <option value="CRIM">CRIM</option>
-                <option value="AGRI">AGRI</option>
-                <option value="EDMATH">EDMATH</option>
-              </select>
-            </div>
-          </div>
-        </search>
-
-        <div id="bulk-toolbar" class="bulk-toolbar hidden">
-          <strong id="bulk-count-label">0 selected</strong>
-          <div class="inline-actions">
-            <button id="bulk-clear-btn" type="button" class="small">Bulk Sign Off</button>
-            <button id="bulk-hold-btn" type="button" class="danger small">Bulk Hold</button>
-            <button id="bulk-deselect-btn" type="button" class="secondary small">Clear Selection</button>
-          </div>
-        </div>
-
-        <p id="roster-count-label" class="field-hint" style="margin-block-end: 0.6rem;"></p>
-
-        <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="staff-table-caption">
-          <table>
-            <caption id="staff-table-caption" class="visually-hidden">Student clearance roster</caption>
-            <thead>
-              <tr>
-                <th style="inline-size:38px;"><input id="select-all-chk" type="checkbox" aria-label="Select all visible students"></th>
-                <th>Student</th>
-                <th>Program</th>
-                <th>Overall</th>
-                <th>Offices</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="staff-students-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 4. QR & SHORT-CODE SLIP VERIFIER -->
-      <section id="view-verify" class="card hidden" aria-labelledby="verify-heading">
-        <div class="card-header">
-          <div>
-            <h2 id="verify-heading" class="card-title" style="font-size:1.3rem;">Verify Clearance Slip</h2>
-            <p class="card-subtitle">Check whether a student's signed QR slip is active or has been revoked by a later hold</p>
-          </div>
-          <button id="start-camera-btn" type="button" class="secondary small">Scan QR with Camera</button>
-        </div>
-
-        <div id="camera-scanner-box" class="card hidden" style="margin-block-end:1rem; text-align:center;">
-          <video id="qr-video" class="scanner-video" autoplay muted playsinline></video>
-          <div style="margin-block-start:0.5rem;">
-            <button id="stop-camera-btn" type="button" class="danger small">Stop Camera</button>
-          </div>
-        </div>
-
-        <form id="verify-slip-form" method="POST" action="/api/clearance/verify">
-          <div class="form-group">
-            <label for="verify-token-input">Verification Short Code or QR Token <span aria-hidden="true">*</span></label>
-            <input
-              id="verify-token-input"
-              name="token"
-              type="text"
-              required
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="Enter DNSC-XXXX-XXXX or signed token"
-            >
-          </div>
-          <button type="submit">Verify Slip</button>
-        </form>
-
-        <div id="verify-result-card" class="card hidden" style="margin-block-start:1.25rem; background-color: var(--surface-elev);"></div>
-      </section>
-
-      <!-- 5. POSTED BULLETIN (MASKED IDS) -->
-      <section id="view-public" class="card hidden" aria-labelledby="public-heading">
-        <div class="card-header">
-          <div>
-            <h2 id="public-heading" class="card-title" style="font-size:1.3rem;">Posted Clearance Bulletin</h2>
-            <p id="public-summary-stats" class="card-subtitle">Privacy-protected listing with masked student IDs</p>
-          </div>
-        </div>
-
-        <search>
-          <div class="filter-bar">
-            <div class="form-group">
-              <label for="public-search">Search Masked ID or Name</label>
-              <input id="public-search" type="search" placeholder="Search masked ID or name…" autocorrect="off" spellcheck="false">
-            </div>
-            <div class="form-group" style="max-inline-size:220px;">
-              <label for="public-program-filter">Program</label>
-              <select id="public-program-filter">
-                <option value="">All programs</option>
-                <option value="IT">IT</option>
-                <option value="IS">IS</option>
-                <option value="CRIM">CRIM</option>
-                <option value="AGRI">AGRI</option>
-                <option value="EDMATH">EDMATH</option>
-              </select>
-            </div>
-          </div>
-        </search>
-
-        <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="public-table-caption">
-          <table>
-            <caption id="public-table-caption" class="visually-hidden">Masked public clearance bulletin</caption>
-            <thead>
-              <tr>
-                <th>Masked ID</th>
-                <th>Student Name</th>
-                <th>Program</th>
-                <th>Registrar</th>
-                <th>Library</th>
-                <th>Accounting</th>
-                <th>Student Affairs</th>
-                <th>Overall</th>
-              </tr>
-            </thead>
-            <tbody id="public-summary-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 6. ADMIN-ONLY SYSTEM INTEGRATION & AUDIT LOGS -->
-      <section id="view-admin" class="hidden" aria-labelledby="admin-heading">
-        <div class="card" style="margin-block-end:1.25rem;">
-          <div class="card-header">
-            <div>
-              <h2 id="admin-heading" class="card-title" style="font-size:1.3rem;">Office Integrations &amp; Audit Ledger</h2>
-              <p class="card-subtitle">Synchronize Registrar records, import office XML/CSV exports, and inspect audit logs</p>
+              <h1 id="roster-heading" class="card-title" style="font-size:1.3rem;">Student Clearance Roster</h1>
+              <p id="roster-scope-note" class="card-subtitle"></p>
             </div>
             <div class="inline-actions">
-              <button id="sync-registrar-btn" type="button" class="small">Sync Registrar &amp; Holidays</button>
-              <button id="run-imports-btn" type="button" class="secondary small">Process Drop Folder</button>
-              <button id="refresh-audit-btn" type="button" class="secondary small">Refresh Logs</button>
+              <button id="open-osa-modal-btn" type="button" class="secondary small hidden">+ OSA Record</button>
+              <button id="export-csv-btn" type="button" class="secondary small">CSV</button>
+              <button id="export-json-btn" type="button" class="secondary small">JSON</button>
+              <button id="export-xml-btn" type="button" class="secondary small">XML</button>
+              <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.8rem;">
+                <input id="export-masked-chk" type="checkbox" checked> Mask IDs
+              </label>
             </div>
           </div>
 
-          <div id="audit-chain-banner" class="toast-banner" style="margin:0;" role="status">
-            <span>Checking audit ledger integrity…</span>
+          <div class="facet-pills" role="group" aria-label="Quick roster filters">
+            <button type="button" class="facet-pill" data-facet="all" aria-pressed="true">All Students</button>
+            <button type="button" class="facet-pill" data-facet="HOLD" aria-pressed="false">Action Needed (Hold)</button>
+            <button type="button" class="facet-pill" data-facet="CLEARED" aria-pressed="false">Cleared</button>
+            <button type="button" class="facet-pill" data-facet="LOA" aria-pressed="false">LOA</button>
           </div>
-        </div>
 
-        <div class="charts-grid" style="margin-block-end:1.25rem;">
-          <form id="upload-import-form" class="card">
-            <h3 class="card-title">Import Office Export (XML / CSV)</h3>
-            <p class="card-subtitle" style="margin-block-end:0.9rem;">
-              Upload a Library XML or Accounting CSV file together with its signed manifest
-            </p>
-            <div class="form-group">
-              <label for="upload-data-file">Export File (.xml or .csv) <span aria-hidden="true">*</span></label>
-              <input id="upload-data-file" name="data_file" type="file" accept=".xml,.csv" required>
-            </div>
-            <div class="form-group">
-              <label for="upload-manifest-file">Manifest File (.manifest.json) <span aria-hidden="true">*</span></label>
-              <input id="upload-manifest-file" name="manifest_file" type="file" accept=".json" required>
-            </div>
-            <button type="submit">Verify &amp; Import</button>
-            <div id="upload-import-result" class="field-hint" style="margin-block-start:0.6rem;"></div>
-          </form>
-
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Daily Hold Summary</h3>
-                <p class="card-subtitle">Per-office students currently on hold</p>
+          <search>
+            <div class="filter-bar">
+              <div class="form-group" style="flex:1.6;">
+                <label for="roster-search">Search Name or ID</label>
+                <input id="roster-search" type="search" placeholder="Search by student name or ID…"
+                       autocorrect="off" autocapitalize="none" spellcheck="false">
               </div>
-              <button id="load-hold-summary-btn" type="button" class="small">Generate Summary</button>
+              <div class="form-group">
+                <label for="filter-office">Office Focus</label>
+                <select id="filter-office">
+                  <option value="">All offices</option>
+                  <option value="registrar">Registrar</option>
+                  <option value="library">Main Library</option>
+                  <option value="accounting">Accounting</option>
+                  <option value="student_affairs">Student Affairs</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filter-program">Program</label>
+                <select id="filter-program">
+                  <option value="">All programs</option>
+                  <option value="IT">IT</option>
+                  <option value="IS">IS</option>
+                  <option value="CRIM">CRIM</option>
+                  <option value="AGRI">AGRI</option>
+                  <option value="EDMATH">EDMATH</option>
+                </select>
+              </div>
             </div>
-            <div id="hold-summary-box" class="bar-list">
-              <p class="field-hint">Click <strong>Generate Summary</strong> to compute today's hold counts.</p>
-            </div>
-          </div>
-        </div>
+          </search>
 
-        <div class="card" style="margin-block-end:1.25rem;">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Audit Ledger</h3>
-              <p class="card-subtitle">Tamper-evident sequential record of all clearance updates</p>
+          <div id="bulk-toolbar" class="bulk-toolbar hidden">
+            <strong id="bulk-count-label">0 selected</strong>
+            <div class="inline-actions">
+              <button id="bulk-clear-btn" type="button" class="small">Bulk Sign Off</button>
+              <button id="bulk-hold-btn" type="button" class="danger small">Bulk Hold</button>
+              <button id="bulk-deselect-btn" type="button" class="secondary small">Clear Selection</button>
             </div>
           </div>
-          <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="audit-table-caption">
+
+          <p id="roster-count-label" class="field-hint" style="margin-block-end: 0.6rem;"></p>
+
+          <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="staff-table-caption">
             <table>
-              <caption id="audit-table-caption" class="visually-hidden">Audit ledger</caption>
+              <caption id="staff-table-caption" class="visually-hidden">Student clearance roster</caption>
               <thead>
                 <tr>
-                  <th>Seq</th>
-                  <th>Timestamp</th>
-                  <th>Actor</th>
-                  <th>Action</th>
+                  <th style="inline-size:38px;"><input id="select-all-chk" type="checkbox" aria-label="Select all visible students"></th>
                   <th>Student</th>
-                  <th>Details</th>
-                  <th>Entry Hash</th>
+                  <th>Program</th>
+                  <th>Overall</th>
+                  <th>Offices</th>
+                  <th>Action</th>
                 </tr>
               </thead>
-              <tbody id="audit-log-body"></tbody>
+              <tbody id="staff-students-body"></tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        <div class="charts-grid">
-          <div class="card">
-            <h3 class="card-title">Rejected Import Records</h3>
-            <p class="card-subtitle" style="margin-block-end:0.75rem;">Invalid rows blocked during XML/CSV import</p>
-            <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="reject-table-caption">
+        <!-- Staff 3: Verify Clearance Slip -->
+        <section id="view-verify" class="card hidden" aria-labelledby="verify-heading">
+          <div class="card-header">
+            <div>
+              <h1 id="verify-heading" class="card-title" style="font-size:1.3rem;">Verify Clearance Slip</h1>
+              <p class="card-subtitle">Check whether a student's signed QR slip is active or has been revoked by a later hold</p>
+            </div>
+            <button id="start-camera-btn" type="button" class="secondary small">Scan QR with Camera</button>
+          </div>
+
+          <div id="camera-scanner-box" class="card hidden" style="margin-block-end:1rem; text-align:center;">
+            <video id="qr-video" class="scanner-video" autoplay muted playsinline></video>
+            <div style="margin-block-start:0.5rem;">
+              <button id="stop-camera-btn" type="button" class="danger small">Stop Camera</button>
+            </div>
+          </div>
+
+          <form id="verify-slip-form" method="POST" action="/api/clearance/verify">
+            <div class="form-group">
+              <label for="verify-token-input">Verification Short Code or QR Token <span aria-hidden="true">*</span></label>
+              <input
+                id="verify-token-input"
+                name="token"
+                type="text"
+                required
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="Enter DNSC-XXXX-XXXX or signed token"
+              >
+            </div>
+            <button type="submit">Verify Slip</button>
+          </form>
+
+          <div id="verify-result-card" class="card hidden" style="margin-block-start:1.25rem; background-color: var(--surface-elev);"></div>
+        </section>
+
+        <!-- Staff 4: Posted Bulletin -->
+        <section id="view-public" class="card hidden" aria-labelledby="public-heading">
+          <div class="card-header">
+            <div>
+              <h1 id="public-heading" class="card-title" style="font-size:1.3rem;">Posted Clearance Bulletin</h1>
+              <p id="public-summary-stats" class="card-subtitle">Privacy-protected listing with masked student IDs</p>
+            </div>
+          </div>
+
+          <search>
+            <div class="filter-bar">
+              <div class="form-group">
+                <label for="public-search">Search Masked ID or Name</label>
+                <input id="public-search" type="search" placeholder="Search masked ID or name…" autocorrect="off" spellcheck="false">
+              </div>
+              <div class="form-group" style="max-inline-size:220px;">
+                <label for="public-program-filter">Program</label>
+                <select id="public-program-filter">
+                  <option value="">All programs</option>
+                  <option value="IT">IT</option>
+                  <option value="IS">IS</option>
+                  <option value="CRIM">CRIM</option>
+                  <option value="AGRI">AGRI</option>
+                  <option value="EDMATH">EDMATH</option>
+                </select>
+              </div>
+            </div>
+          </search>
+
+          <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="public-table-caption">
+            <table>
+              <caption id="public-table-caption" class="visually-hidden">Masked public clearance bulletin</caption>
+              <thead>
+                <tr>
+                  <th>Masked ID</th>
+                  <th>Student Name</th>
+                  <th>Program</th>
+                  <th>Registrar</th>
+                  <th>Library</th>
+                  <th>Accounting</th>
+                  <th>Student Affairs</th>
+                  <th>Overall</th>
+                </tr>
+              </thead>
+              <tbody id="public-summary-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Admin 5: System & Imports -->
+        <section id="view-admin" class="hidden" aria-labelledby="admin-heading">
+          <div class="card" style="margin-block-end:1.25rem;">
+            <div class="card-header">
+              <div>
+                <h1 id="admin-heading" class="card-title" style="font-size:1.3rem;">Office Integrations &amp; Audit Ledger</h1>
+                <p class="card-subtitle">Synchronize Registrar records, import office XML/CSV exports, and inspect audit logs</p>
+              </div>
+              <div class="inline-actions">
+                <button id="sync-registrar-btn" type="button" class="small">Sync Registrar &amp; Holidays</button>
+                <button id="run-imports-btn" type="button" class="secondary small">Process Drop Folder</button>
+                <button id="refresh-audit-btn" type="button" class="secondary small">Refresh Logs</button>
+              </div>
+            </div>
+
+            <div id="audit-chain-banner" class="toast-banner" style="margin:0;" role="status">
+              <span>Checking audit ledger integrity…</span>
+            </div>
+          </div>
+
+          <div class="charts-grid" style="margin-block-end:1.25rem;">
+            <form id="upload-import-form" class="card">
+              <h3 class="card-title">Import Office Export (XML / CSV)</h3>
+              <p class="card-subtitle" style="margin-block-end:0.9rem;">
+                Upload a Library XML or Accounting CSV file together with its signed manifest
+              </p>
+              <div class="form-group">
+                <label for="upload-data-file">Export File (.xml or .csv) <span aria-hidden="true">*</span></label>
+                <input id="upload-data-file" name="data_file" type="file" accept=".xml,.csv" required>
+              </div>
+              <div class="form-group">
+                <label for="upload-manifest-file">Manifest File (.manifest.json) <span aria-hidden="true">*</span></label>
+                <input id="upload-manifest-file" name="manifest_file" type="file" accept=".json" required>
+              </div>
+              <button type="submit">Verify &amp; Import</button>
+              <div id="upload-import-result" class="field-hint" style="margin-block-start:0.6rem;"></div>
+            </form>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Daily Hold Summary</h3>
+                  <p class="card-subtitle">Per-office students currently on hold</p>
+                </div>
+                <button id="load-hold-summary-btn" type="button" class="small">Generate Summary</button>
+              </div>
+              <div id="hold-summary-box" class="bar-list">
+                <p class="field-hint">Click <strong>Generate Summary</strong> to compute today's hold counts.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-block-end:1.25rem;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Audit Ledger</h3>
+                <p class="card-subtitle">Tamper-evident sequential record of all clearance updates</p>
+              </div>
+            </div>
+            <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="audit-table-caption">
               <table>
-                <caption id="reject-table-caption" class="visually-hidden">Rejected import rows</caption>
+                <caption id="audit-table-caption" class="visually-hidden">Audit ledger</caption>
                 <thead>
                   <tr>
-                    <th>Source</th>
-                    <th>Row Ref</th>
-                    <th>Reason</th>
+                    <th>Seq</th>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Student</th>
+                    <th>Details</th>
+                    <th>Entry Hash</th>
                   </tr>
                 </thead>
-                <tbody id="reject-log-body"></tbody>
+                <tbody id="audit-log-body"></tbody>
               </table>
             </div>
           </div>
 
-          <div class="card">
-            <h3 class="card-title">Manifest Verification Log</h3>
-            <p class="card-subtitle" style="margin-block-end:0.75rem;">Accepted vs. rejected export manifests</p>
-            <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="manifest-table-caption">
-              <table>
-                <caption id="manifest-table-caption" class="visually-hidden">Manifest history</caption>
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Status</th>
-                    <th>Outcome</th>
-                  </tr>
-                </thead>
-                <tbody id="manifest-log-body"></tbody>
-              </table>
+          <div class="charts-grid">
+            <div class="card">
+              <h3 class="card-title">Rejected Import Records</h3>
+              <p class="card-subtitle" style="margin-block-end:0.75rem;">Invalid rows blocked during XML/CSV import</p>
+              <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="reject-table-caption">
+                <table>
+                  <caption id="reject-table-caption" class="visually-hidden">Rejected import rows</caption>
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>Row Ref</th>
+                      <th>Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reject-log-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">Manifest Verification Log</h3>
+              <p class="card-subtitle" style="margin-block-end:0.75rem;">Accepted vs. rejected export manifests</p>
+              <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="manifest-table-caption">
+                <table>
+                  <caption id="manifest-table-caption" class="visually-hidden">Manifest history</caption>
+                  <thead>
+                    <tr>
+                      <th>File</th>
+                      <th>Status</th>
+                      <th>Outcome</th>
+                    </tr>
+                  </thead>
+                  <tbody id="manifest-log-body"></tbody>
+                </table>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
+    </div>
   </div>
 
-  <!-- Staff/Admin Mobile Bottom Navigation Bar (Hidden for Students) -->
-  <nav id="mobile-bottom-nav" class="mobile-bottom-nav hidden" aria-label="Staff mobile navigation">
+  <!-- Mobile Bottom Navigation (Role-aware: Student vs Staff) -->
+  <nav id="mobile-student-nav" class="mobile-bottom-nav hidden" aria-label="Student mobile navigation">
+    <button type="button" class="mobile-nav-btn" data-view="view-student-dashboard">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="view-student-clearance">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8"/></svg>
+      <span>Clearance</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="view-student-documents">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M9 15l2 2 4-4"/></svg>
+      <span>Documents</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="view-student-announcements">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3z"/></svg>
+      <span>Notices</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="view-student-help">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/></svg>
+      <span>Support</span>
+    </button>
+  </nav>
+
+  <nav id="mobile-staff-nav" class="mobile-bottom-nav hidden" aria-label="Staff mobile navigation">
     <button type="button" class="mobile-nav-btn" data-view="view-analytics">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
       <span>Analytics</span>
@@ -666,10 +789,8 @@
   </nav>
 
   <!-- ===================================================================== -->
-  <!-- SIGN-IN MODAL + INSPECTOR DRAWER + DIALOGS                            -->
+  <!-- DIALOGS & SLIDE-OVER INSPECTOR DRAWER                                 -->
   <!-- ===================================================================== -->
-
-  <!-- Clean Sign-in Modal -->
   <dialog id="login-dialog" closedby="any" aria-labelledby="login-heading">
     <div class="dialog-body">
       <div class="dialog-header">
@@ -682,52 +803,21 @@
       <form id="login-form" method="POST" action="/api/auth/login">
         <div class="form-group">
           <label for="login-username">Student ID or Username <span aria-hidden="true">*</span></label>
-          <input
-            id="login-username"
-            name="username"
-            type="text"
-            autocomplete="username"
-            autocorrect="off"
-            autocapitalize="none"
-            spellcheck="false"
-            enterkeyhint="next"
-            required
-            minlength="3"
-            maxlength="32"
-            autofocus
-          >
+          <input id="login-username" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required minlength="3" maxlength="32" autofocus>
         </div>
-
         <div class="form-group">
           <label for="login-password">Password <span aria-hidden="true">*</span></label>
           <div class="password-row">
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              enterkeyhint="done"
-              required
-              minlength="6"
-            >
-            <button
-              id="toggle-password-btn"
-              type="button"
-              class="secondary"
-              aria-pressed="false"
-              aria-label="Show password"
-            >Show</button>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" enterkeyhint="done" required minlength="6">
+            <button id="toggle-password-btn" type="button" class="secondary" aria-pressed="false" aria-label="Show password">Show</button>
           </div>
         </div>
-
         <div id="login-error-msg" class="field-hint hidden" style="color: var(--hold); margin-block-end:0.75rem;" role="alert"></div>
-
         <button id="login-submit-btn" type="submit" style="inline-size:100%;">Sign in</button>
       </form>
     </div>
   </dialog>
 
-  <!-- Slide-Over Right Student Inspector Drawer -->
   <dialog id="student-drawer" class="drawer-right" closedby="any" aria-labelledby="drawer-student-name">
     <div class="dialog-body">
       <div class="dialog-header">
@@ -738,9 +828,7 @@
         </div>
         <button id="close-drawer-btn" type="button" class="ghost small" autofocus>Close</button>
       </div>
-
       <div id="drawer-office-list" style="display:grid; gap:0.65rem;"></div>
-
       <form id="drawer-action-form" class="card" style="background-color: var(--surface-elev);">
         <h2 style="margin:0 0 0.75rem; font-size:0.98rem;">Office Clearance Decision</h2>
         <input id="drawer-student-id" type="hidden">
@@ -771,7 +859,6 @@
     </div>
   </dialog>
 
-  <!-- OSA Manual Entry Modal -->
   <dialog id="osa-dialog" closedby="any" aria-labelledby="osa-dialog-title">
     <div class="dialog-body">
       <div class="dialog-header">
@@ -803,11 +890,10 @@
     </div>
   </dialog>
 
-  <!-- Change Password Modal -->
   <dialog id="password-dialog" closedby="any" aria-labelledby="password-dialog-title">
     <div class="dialog-body">
       <div class="dialog-header">
-        <h1 id="password-dialog-title">Update Password</h1>
+        <h1 id="password-dialog-title">Account &amp; Password</h1>
         <button id="close-password-dialog" type="button" class="ghost small">Close</button>
       </div>
       <form id="password-modal-form" method="POST" action="/api/auth/change-password">

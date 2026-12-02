@@ -1,8 +1,9 @@
-/* DNSC e-Clearance Hub — Role-Strict Portal & Verification Client */
+/* DNSC e-Clearance Hub — Role-Strict Portal Client */
 
 const state = {
   token: localStorage.getItem("hub_token") || "",
   user: null,
+  studentData: null,
   rosterCache: [],
   publicCache: [],
   selectedIds: new Set(),
@@ -25,6 +26,22 @@ const OFFICE_NAMES = {
   student_affairs: "Student Affairs (OSA)",
 };
 
+const STUDENT_VIEWS = new Set([
+  "view-student-dashboard",
+  "view-student-clearance",
+  "view-student-documents",
+  "view-student-announcements",
+  "view-student-help",
+]);
+
+const STAFF_VIEWS = new Set([
+  "view-analytics",
+  "view-roster",
+  "view-verify",
+  "view-public",
+  "view-admin",
+]);
+
 const el = (id) => document.getElementById(id);
 
 function showBanner(message, isError = false) {
@@ -40,9 +57,9 @@ function hideBanner() {
 
 function makeBadge(statusText) {
   const span = document.createElement("span");
-  if (statusText === "CLEARED" || statusText === "ACCEPTED" || statusText === "VALID") {
+  if (statusText === "CLEARED" || statusText === "ACCEPTED" || statusText === "VALID" || statusText === "ACTIVE") {
     span.className = "badge badge-cleared";
-  } else if (statusText === "HOLD" || statusText === "REJECTED" || statusText === "REVOKED") {
+  } else if (statusText === "HOLD" || statusText === "REJECTED" || statusText === "REVOKED" || statusText === "LOCKED") {
     span.className = "badge badge-hold";
   } else {
     span.className = "badge badge-info";
@@ -63,6 +80,11 @@ function formatPhp(val) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function getInitials(name, fallback = "U") {
+  const parts = (name || "").split(/[\s,]+/).filter(Boolean);
+  return parts.length ? parts[0][0].toUpperCase() : fallback;
 }
 
 async function apiFetch(path, options = {}) {
@@ -137,7 +159,7 @@ function initDialogs() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Charts                                                                     */
+/* Charts (Staff & Admin Only)                                                */
 /* -------------------------------------------------------------------------- */
 function setDonutArc(circleId, textId, pct, radius) {
   const circ = 2 * Math.PI * radius;
@@ -178,29 +200,20 @@ function renderBarList(containerId, items) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Role-Strict Navigation                                                     */
+/* Strict Role View Router                                                    */
 /* -------------------------------------------------------------------------- */
 async function switchView(viewId) {
   stopCameraScanner();
   const role = state.user?.role;
-  // Strict role guard on client views
-  if (role === "student" && viewId !== "view-student") {
-    viewId = "view-student";
-  } else if (role !== "student" && viewId === "view-student") {
-    viewId = "view-analytics";
-  } else if (role !== "admin" && viewId === "view-admin") {
-    viewId = "view-analytics";
+
+  if (role === "student") {
+    if (!STUDENT_VIEWS.has(viewId)) viewId = "view-student-dashboard";
+  } else {
+    if (!STAFF_VIEWS.has(viewId)) viewId = "view-analytics";
+    if (role !== "admin" && viewId === "view-admin") viewId = "view-analytics";
   }
 
-  const views = [
-    "view-student",
-    "view-analytics",
-    "view-roster",
-    "view-verify",
-    "view-public",
-    "view-admin",
-  ];
-  for (const id of views) {
+  for (const id of [...STUDENT_VIEWS, ...STAFF_VIEWS]) {
     el(id).classList.toggle("hidden", id !== viewId);
   }
   for (const btn of document.querySelectorAll("[data-view]")) {
@@ -211,70 +224,84 @@ async function switchView(viewId) {
     }
   }
 
-  if (viewId === "view-student") await loadStudentView();
-  else if (viewId === "view-analytics") await loadAnalyticsView();
-  else if (viewId === "view-roster") await loadStaffRoster();
-  else if (viewId === "view-public") await loadPublicBulletin();
-  else if (viewId === "view-admin") await loadAdminCenter();
+  if (role === "student") {
+    if (!state.studentData) await loadStudentData();
+    if (viewId === "view-student-documents") {
+      await renderStudentDocuments();
+    }
+  } else {
+    if (viewId === "view-analytics") await loadAnalyticsView();
+    else if (viewId === "view-roster") await loadStaffRoster();
+    else if (viewId === "view-public") await loadPublicBulletin();
+    else if (viewId === "view-admin") await loadAdminCenter();
+  }
 }
 
 /* -------------------------------------------------------------------------- */
-/* 1. Student Dashboard (Locked QR when HOLD; Active QR when all 4 CLEARED)   */
+/* 1. Student Portal Views (Zero Analytics)                                   */
 /* -------------------------------------------------------------------------- */
-async function loadStudentView() {
+async function loadStudentData() {
   const data = await apiFetch("/api/clearance/me");
-  el("student-view-heading").textContent = `${data.full_name} · ${data.student_id}`;
-  el("student-meta").textContent =
-    `${data.program_name} (${data.program_code}) · Year ${data.year_level} · Standing: ${data.registrar_status}`;
-  el("deadline-pill").textContent = `Deadline: ${data.deadline.deadline_date}`;
+  state.studentData = data;
+  renderStudentDashboard(data);
+  renderStudentClearance(data);
+  renderStudentAnnouncements(data);
+  await renderStudentDocuments();
+}
+
+function renderStudentDashboard(data) {
+  el("st-dash-subtitle").textContent =
+    `${data.full_name} (${data.student_id}) · ${data.program_name} · Year ${data.year_level}`;
 
   const clearedCount = data.offices.filter((o) => o.status === "CLEARED").length;
-  el("student-progress-pill").textContent = `${clearedCount} of ${data.offices.length} Offices Cleared`;
-  const ovBadge = el("student-overall-badge");
-  ovBadge.textContent = data.overall_status;
-  ovBadge.className = data.overall_status === "CLEARED" ? "badge badge-cleared" : "badge badge-hold";
+  el("st-progress-pill").textContent = `${clearedCount} of ${data.offices.length} Offices Cleared`;
+  const ov = el("st-overall-badge");
+  ov.textContent = data.overall_status;
+  ov.className = data.overall_status === "CLEARED" ? "badge badge-cleared" : "badge badge-hold";
 
-  const stepper = el("student-stepper");
+  const stepper = el("st-stepper");
   stepper.replaceChildren();
   data.offices.forEach((off, idx) => {
-    const isDone = off.status === "CLEARED";
+    const done = off.status === "CLEARED";
     const node = document.createElement("div");
-    node.className = `step-node ${isDone ? "done" : "blocked"}`;
+    node.className = `step-node ${done ? "done" : "blocked"}`;
     const circle = document.createElement("div");
     circle.className = "step-circle";
-    circle.textContent = isDone ? "✓" : String(idx + 1);
+    circle.textContent = done ? "✓" : String(idx + 1);
     const txt = document.createElement("div");
-    const name = document.createElement("div");
-    name.style.fontWeight = "700";
-    name.style.fontSize = "0.85rem";
-    name.textContent = OFFICE_NAMES[off.office] || off.office;
+    const nm = document.createElement("div");
+    nm.style.fontWeight = "700";
+    nm.style.fontSize = "0.85rem";
+    nm.textContent = OFFICE_NAMES[off.office] || off.office;
     const st = document.createElement("div");
     st.className = "field-hint";
-    st.textContent = isDone ? "Cleared" : "On Hold";
-    txt.append(name, st);
+    st.textContent = done ? "Cleared" : "On Hold";
+    txt.append(nm, st);
     node.append(circle, txt);
     stepper.appendChild(node);
   });
 
-  const blockerBox = el("student-blocker-box");
+  const blockerBox = el("st-blocker-box");
   blockerBox.replaceChildren();
-  const heldOffices = data.offices.filter((o) => o.status !== "CLEARED");
-  if (heldOffices.length === 0) {
+  const held = data.offices.filter((o) => o.status !== "CLEARED");
+  if (held.length === 0) {
     blockerBox.className = "blocker-banner all-clear";
     const h = document.createElement("strong");
-    h.textContent = "All four offices are cleared — your QR clearance slip is now active.";
-    const p = document.createElement("p");
-    p.className = "field-hint";
-    p.style.margin = "0.3rem 0 0";
-    p.textContent = "Present the QR code or verification short code at any office counter, or print a copy below.";
-    blockerBox.append(h, p);
+    h.textContent = "All four offices are cleared — your QR clearance slip is active under Documents.";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "small";
+    btn.style.marginTop = "0.65rem";
+    btn.textContent = "Open Clearance Slip";
+    btn.addEventListener("click", () => switchView("view-student-documents"));
+    blockerBox.append(h, document.createElement("br"), btn);
   } else {
     blockerBox.className = "blocker-banner";
     const h = document.createElement("strong");
-    h.textContent = `Hold Reason${heldOffices.length > 1 ? "s" : ""} (${heldOffices.length} remaining):`;
+    h.textContent = `Hold Reasons (${held.length} office${held.length > 1 ? "s" : ""} remaining):`;
     const ul = document.createElement("ul");
     ul.className = "blocker-list";
-    for (const ho of heldOffices) {
+    for (const ho of held) {
       const li = document.createElement("li");
       li.textContent = `${OFFICE_NAMES[ho.office] || ho.office}: ${ho.reason}`;
       ul.appendChild(li);
@@ -282,7 +309,18 @@ async function loadStudentView() {
     blockerBox.append(h, ul);
   }
 
-  const cardsWrap = el("student-offices-cards");
+  const dl = data.deadline;
+  el("st-deadline-date-pill").textContent = dl.deadline_date;
+  el("st-dash-deadline-text").textContent =
+    `The clearance deadline is ${dl.deadline_date} (${dl.working_days} working days from ${dl.start_date}, excluding weekends and Philippine public holidays).`;
+}
+
+function renderStudentClearance(data) {
+  const badge = el("st-clr-badge");
+  badge.textContent = data.overall_status;
+  badge.className = data.overall_status === "CLEARED" ? "badge badge-cleared" : "badge badge-hold";
+
+  const cardsWrap = el("st-offices-cards");
   cardsWrap.replaceChildren();
   for (const off of data.offices) {
     const card = document.createElement("article");
@@ -300,49 +338,29 @@ async function loadStudentView() {
     reason.textContent = off.reason || "No remarks";
     const meta = document.createElement("span");
     meta.className = "field-hint";
-    meta.style.fontSize = "0.72rem";
+    meta.style.fontSize = "0.74rem";
     meta.textContent = `Updated ${(off.updated_at || "").slice(0, 10)}`;
     card.append(top, reason, meta);
     cardsWrap.appendChild(card);
   }
+}
 
-  const dl = data.deadline;
-  el("student-deadline-detail").textContent =
-    `${dl.term} · ${dl.working_days} working days from ${dl.start_date} → Due ${dl.deadline_date}`;
-  const holWrap = el("student-holidays-pills");
-  holWrap.replaceChildren();
-  if (dl.holidays_in_window?.length) {
-    for (const h of dl.holidays_in_window) {
-      const b = document.createElement("span");
-      b.className = "badge badge-warn";
-      b.textContent = `PH Holiday Skipped: ${h.date} (${h.name})`;
-      holWrap.appendChild(b);
-    }
-  } else {
-    const b = document.createElement("span");
-    b.className = "badge badge-info";
-    b.textContent = "Weekends & PH holidays excluded";
-    holWrap.appendChild(b);
-  }
+async function renderStudentDocuments() {
+  const data = state.studentData;
+  if (!data) return;
 
-  // Clearance Slip Header
   el("slip-student-name").textContent = `${data.full_name} (${data.student_id})`;
-  const initials = (data.full_name || "DN")
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
-  el("slip-avatar").textContent = initials || "DN";
+  el("slip-avatar").textContent = getInitials(data.full_name, "S");
   const sb = el("slip-status-badge");
 
   if (data.overall_status !== "CLEARED") {
+    const heldCount = data.offices.filter((o) => o.status !== "CLEARED").length;
     sb.textContent = "LOCKED";
     sb.className = "badge badge-hold";
     el("slip-locked-state").classList.remove("hidden");
     el("slip-active-state").classList.add("hidden");
     el("slip-locked-reason").textContent =
-      `QR slip turns on only when all four offices are cleared (${heldOffices.length} hold remaining).`;
+      `A signed QR slip turns on only when all four offices are cleared (${heldCount} hold remaining).`;
   } else {
     await refreshStudentSlip();
   }
@@ -361,12 +379,60 @@ async function refreshStudentSlip() {
   el("slip-token-preview").textContent = slip.token;
 }
 
+function renderStudentAnnouncements(data) {
+  const list = el("st-announcements-list");
+  list.replaceChildren();
+  const dl = data.deadline;
+
+  const mainCard = document.createElement("article");
+  mainCard.className = "notice-card";
+  const head = document.createElement("div");
+  head.className = "notice-card-head";
+  const title = document.createElement("span");
+  title.className = "notice-card-title";
+  title.textContent = "Clearance period";
+  const dt = document.createElement("span");
+  dt.className = "field-hint";
+  dt.textContent = dl.deadline_date;
+  head.append(title, dt);
+
+  const body = document.createElement("p");
+  body.className = "field-hint";
+  body.style.margin = "0";
+  body.textContent =
+    `The clearance deadline is ${dl.deadline_date}. Complete every office requirement before that date.`;
+  mainCard.append(head, body);
+  list.appendChild(mainCard);
+
+  if (dl.holidays_in_window?.length) {
+    for (const h of dl.holidays_in_window) {
+      const holCard = document.createElement("article");
+      holCard.className = "notice-card";
+      const hh = document.createElement("div");
+      hh.className = "notice-card-head";
+      const ht = document.createElement("span");
+      ht.className = "notice-card-title";
+      ht.textContent = `Holiday Closure: ${h.name}`;
+      const hd = document.createElement("span");
+      hd.className = "field-hint";
+      hd.textContent = h.date;
+      hh.append(ht, hd);
+      const hp = document.createElement("p");
+      hp.className = "field-hint";
+      hp.style.margin = "0";
+      hp.textContent =
+        "Campus offices are closed on this Philippine public holiday; it is automatically excluded from your clearance deadline count.";
+      holCard.append(hh, hp);
+      list.appendChild(holCard);
+    }
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* 2. Staff & Admin Analytics Dashboard                                       */
 /* -------------------------------------------------------------------------- */
 async function loadAnalyticsView() {
   const data = await apiFetch("/api/analytics/overview");
-  el("deadline-pill").textContent = `Deadline: ${data.deadline.deadline_date}`;
 
   el("kpi-rate").textContent = `${data.clearance_rate_pct}%`;
   el("kpi-rate-foot").textContent = `${data.overall_cleared} of ${data.total_students} students cleared`;
@@ -649,7 +715,7 @@ function openOsaDialog(st = null) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. Verifier & Camera Scanner (Shows REVOKED on later hold)                 */
+/* 4. Verifier & Camera Scanner                                               */
 /* -------------------------------------------------------------------------- */
 function renderVerifiedSlipCard(res) {
   const card = el("verify-result-card");
@@ -669,7 +735,6 @@ function renderVerifiedSlipCard(res) {
     : `${res.student.program_code} · Year ${res.student.year_level} · Valid through ${res.deadline_date}`;
   if (res.revoked) sub.style.color = "var(--hold)";
   left.append(h3, sub);
-
   header.append(left, makeBadge(res.revoked ? "REVOKED" : "VALID"));
   card.appendChild(header);
 
@@ -735,7 +800,7 @@ function stopCameraScanner() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. Posted Bulletin (Masked IDs)                                            */
+/* 5. Posted Bulletin                                                         */
 /* -------------------------------------------------------------------------- */
 function renderPublicBulletin() {
   const q = el("public-search").value.trim().toLowerCase();
@@ -877,34 +942,39 @@ async function downloadAuthenticatedFile(url, filename) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Auth Lifecycle (Strict Role Routing)                                       */
+/* Auth Lifecycle                                                             */
 /* -------------------------------------------------------------------------- */
 async function enterWorkspace() {
   const user = await apiFetch("/api/auth/me");
   state.user = user;
-
-  el("auth-view").classList.add("hidden");
-  el("app-topbar").classList.remove("hidden");
-  el("portal-view").classList.remove("hidden");
-  el("logout-btn").classList.remove("hidden");
-  el("open-password-btn").classList.remove("hidden");
-  el("user-badge").classList.remove("hidden");
-  el("user-badge").textContent =
-    `${user.username} · ${user.role.toUpperCase()}${user.office ? ` (${user.office})` : ""}`;
+  state.studentData = null;
 
   const isStudent = user.role === "student";
   const isStaffOrAdmin = user.role === "staff" || user.role === "admin";
   const isAdmin = user.role === "admin";
   const isOsa = isAdmin || (user.role === "staff" && user.office === "student_affairs");
 
-  el("portal-view").classList.toggle("student-only", isStudent);
-  el("staff-sidebar").classList.toggle("hidden", !isStaffOrAdmin);
-  el("mobile-bottom-nav").classList.toggle("hidden", !isStaffOrAdmin);
+  el("auth-view").classList.add("hidden");
+  el("portal-view").classList.remove("hidden");
+
+  const displayName = user.full_name || user.username;
+  const initial = getInitials(displayName, "U");
+  el("sidebar-avatar").textContent = initial;
+  el("topbar-avatar-btn").textContent = initial;
+  el("sidebar-user-name").textContent = displayName;
+  el("sidebar-user-role").textContent =
+    isStudent ? "Student" : (user.office ? `${OFFICE_NAMES[user.office] || user.office} Staff` : "Administrator");
+
+  el("student-menu").classList.toggle("hidden", !isStudent);
+  el("staff-menu").classList.toggle("hidden", !isStaffOrAdmin);
+  el("mobile-student-nav").classList.toggle("hidden", !isStudent);
+  el("mobile-staff-nav").classList.toggle("hidden", !isStaffOrAdmin);
+  el("bell-notice-btn").classList.toggle("hidden", !isStudent);
   el("nav-admin").classList.toggle("hidden", !isAdmin);
   el("open-osa-modal-btn").classList.toggle("hidden", !isOsa);
 
   if (isStudent) {
-    await switchView("view-student");
+    await switchView("view-student-dashboard");
   } else {
     await switchView("view-analytics");
   }
@@ -914,13 +984,11 @@ function signOut() {
   stopCameraScanner();
   state.token = "";
   state.user = null;
+  state.studentData = null;
   localStorage.removeItem("hub_token");
   el("portal-view").classList.add("hidden");
-  el("app-topbar").classList.add("hidden");
-  el("mobile-bottom-nav").classList.add("hidden");
-  el("logout-btn").classList.add("hidden");
-  el("open-password-btn").classList.add("hidden");
-  el("user-badge").classList.add("hidden");
+  el("mobile-student-nav").classList.add("hidden");
+  el("mobile-staff-nav").classList.add("hidden");
   el("auth-view").classList.remove("hidden");
   hideBanner();
 }
@@ -948,7 +1016,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   el("theme-toggle-btn").addEventListener("click", toggleTheme);
   el("dismiss-status-btn").addEventListener("click", hideBanner);
 
-  // Landing Sign-in modal
   el("open-login-btn").addEventListener("click", () => {
     el("login-error-msg").classList.add("hidden");
     el("login-dialog").showModal();
@@ -992,6 +1059,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   el("logout-btn").addEventListener("click", signOut);
+  el("bell-notice-btn").addEventListener("click", () => {
+    el("bell-dot").classList.add("hidden");
+    switchView("view-student-announcements");
+  });
 
   for (const btn of document.querySelectorAll("[data-view]")) {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
@@ -1225,11 +1296,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   );
   el("refresh-audit-btn").addEventListener("click", loadAdminCenter);
 
-  el("open-password-btn").addEventListener("click", () => {
+  function openPasswordDialog() {
     el("current-pw-input").value = "";
     el("new-pw-input").value = "";
     el("password-dialog").showModal();
-  });
+  }
+  el("sidebar-account-btn").addEventListener("click", openPasswordDialog);
+  el("topbar-avatar-btn").addEventListener("click", openPasswordDialog);
   el("close-password-dialog").addEventListener("click", () => el("password-dialog").close());
   el("cancel-password-dialog").addEventListener("click", () => el("password-dialog").close());
   el("password-modal-form").addEventListener("submit", async (e) => {
