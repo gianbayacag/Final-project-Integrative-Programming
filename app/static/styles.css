@@ -368,10 +368,7 @@ textarea:user-invalid {
   padding: 1.5rem 1.25rem;
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(circle at 18% 18%, rgba(134, 239, 172, 0.18), transparent 44%),
-    radial-gradient(circle at 85% 82%, rgba(21, 128, 61, 0.38), transparent 50%),
-    linear-gradient(140deg, #062916 0%, #0b4627 52%, #126138 100%);
+  background: linear-gradient(90deg, var(--bg) 0%, var(--bg) 50%, #0b4627 50%, #0b4627 100%);
 }
 
 .auth-split-shell {
@@ -380,10 +377,10 @@ textarea:user-invalid {
   display: grid;
   grid-template-columns: 0.92fr 1.08fr;
   background-color: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--border);
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 24px 60px rgb(3 18 10 / 0.45);
+  box-shadow: 0 22px 54px rgb(9 22 15 / 0.22);
 }
 
 .auth-brand-panel {
@@ -500,6 +497,10 @@ textarea:user-invalid {
 }
 
 @media (width < 820px) {
+  .auth-page {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 36%, #0b4627 36%, #0b4627 100%);
+  }
+
   .auth-split-shell {
     grid-template-columns: 1fr;
     max-inline-size: 480px;
