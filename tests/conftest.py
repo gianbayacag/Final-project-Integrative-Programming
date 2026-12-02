@@ -36,6 +36,7 @@ def env_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("TOKEN_TTL_SECONDS", "3600")
     monkeypatch.setenv("SLIP_TTL_SECONDS", "3600")
     monkeypatch.setenv("CLEARANCE_WORKING_DAYS", "10")
+    monkeypatch.delenv("ENABLE_QUICK_LOGIN", raising=False)
 
     init_db(db_path)
     return {

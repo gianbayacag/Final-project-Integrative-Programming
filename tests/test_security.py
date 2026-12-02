@@ -214,3 +214,61 @@ def test_hash_chain_audit_ledger_detects_tampering(client, seeded_db):
         check = verify_audit_chain(conn)
     assert check["valid"] is False
     assert "Tampered" in check["error"]
+
+
+def test_quick_login_presets_and_controls(client, seeded_db, monkeypatch):
+    # Disabled by default when ENABLE_QUICK_LOGIN is not set
+    disabled = client.post("/api/auth/quick-login", json={"preset": "staff_library"})
+    assert disabled.status_code == 403
+
+    monkeypatch.setenv("ENABLE_QUICK_LOGIN", "1")
+
+    # Disallowed/admin/SQLi presets rejected by allow-list
+    for bad in ("hub_admin", "admin", "student_cleared' OR 1=1--"):
+        assert client.post("/api/auth/quick-login", json={"preset": bad}).status_code == 400
+
+    # Import drop files so some students become fully CLEARED and others stay on HOLD
+    copy_starter_drops(seeded_db["drop_dir"])
+    with db_session(seeded_db["db_path"]) as conn:
+        process_drop_folder(
+            drop_dir=seeded_db["drop_dir"],
+            conn=conn,
+            hmac_key="it312-starter-demo-key-change-me",
+            log_dir=seeded_db["log_dir"],
+        )
+
+    cleared_resp = client.post("/api/auth/quick-login", json={"preset": "student_cleared"})
+    assert cleared_resp.status_code == 200
+    cleared_data = cleared_resp.json()
+    assert cleared_data["user"]["role"] == "student"
+    cleared_hdr = {"Authorization": f"Bearer {cleared_data['access_token']}"}
+    assert client.get("/api/clearance/me", headers=cleared_hdr).json()["overall_status"] == "CLEARED"
+    assert client.get("/api/clearance/slip", headers=cleared_hdr).status_code == 200
+
+    hold_resp = client.post("/api/auth/quick-login", json={"preset": "student_hold"})
+    assert hold_resp.status_code == 200
+    hold_data = hold_resp.json()
+    assert hold_data["user"]["role"] == "student"
+    hold_hdr = {"Authorization": f"Bearer {hold_data['access_token']}"}
+    assert client.get("/api/clearance/me", headers=hold_hdr).json()["overall_status"] == "HOLD"
+    assert client.get("/api/clearance/slip", headers=hold_hdr).status_code == 403
+
+    for preset, office in (
+        ("staff_registrar", "registrar"),
+        ("staff_library", "library"),
+        ("staff_accounting", "accounting"),
+        ("staff_osa", "student_affairs"),
+    ):
+        r = client.post("/api/auth/quick-login", json={"preset": preset})
+        assert r.status_code == 200
+        assert r.json()["user"]["role"] == "staff"
+        assert r.json()["user"]["office"] == office
+
+    # If a staff account changes its password, quick sign-in stops working for it
+    lib_tok = _login(client, "lib_staff")
+    client.post(
+        "/api/auth/change-password",
+        headers={"Authorization": f"Bearer {lib_tok}"},
+        json={"current_password": "TestPass!2026", "new_password": "RotatedPass!99"},
+    )
+    assert client.post("/api/auth/quick-login", json={"preset": "staff_library"}).status_code == 401

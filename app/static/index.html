@@ -815,6 +815,46 @@
         <div id="login-error-msg" class="field-hint hidden" style="color: var(--hold); margin-block-end:0.75rem;" role="alert"></div>
         <button id="login-submit-btn" type="submit" style="inline-size:100%;">Sign in</button>
       </form>
+
+      <div class="quick-signin-section" aria-label="Quick sign-in options">
+        <div class="quick-divider"><span>Quick Sign-In</span></div>
+
+        <div class="quick-group">
+          <span class="quick-group-label">Students</span>
+          <div class="quick-grid">
+            <button type="button" class="quick-btn ok" data-quick-preset="student_cleared">
+              <strong>Student · Cleared</strong>
+              <span>All 4 offices cleared</span>
+            </button>
+            <button type="button" class="quick-btn hold" data-quick-preset="student_hold">
+              <strong>Student · Not Cleared</strong>
+              <span>Has pending hold</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-group">
+          <span class="quick-group-label">Office Staff</span>
+          <div class="quick-grid">
+            <button type="button" class="quick-btn" data-quick-preset="staff_registrar">
+              <strong>Registrar Staff</strong>
+              <span>Registrar office</span>
+            </button>
+            <button type="button" class="quick-btn" data-quick-preset="staff_library">
+              <strong>Library Staff</strong>
+              <span>Main Library</span>
+            </button>
+            <button type="button" class="quick-btn" data-quick-preset="staff_accounting">
+              <strong>Accounting Staff</strong>
+              <span>Accounting &amp; Cashier</span>
+            </button>
+            <button type="button" class="quick-btn" data-quick-preset="staff_osa">
+              <strong>OSA Staff</strong>
+              <span>Student Affairs</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </dialog>
 

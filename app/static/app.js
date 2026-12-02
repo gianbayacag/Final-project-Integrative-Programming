@@ -1031,12 +1031,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.textContent = showing ? "Show" : "Hide";
   });
 
+  async function completeAuthSession(data) {
+    state.token = data.access_token;
+    localStorage.setItem("hub_token", state.token);
+    el("login-password").value = "";
+    el("login-dialog").close();
+    await enterWorkspace();
+  }
+
+  function setLoginControlsDisabled(disabled) {
+    el("login-submit-btn").disabled = disabled;
+    for (const btn of document.querySelectorAll("[data-quick-preset]")) {
+      btn.disabled = disabled;
+    }
+  }
+
   el("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errBox = el("login-error-msg");
     errBox.classList.add("hidden");
-    const submitBtn = el("login-submit-btn");
-    submitBtn.disabled = true;
+    setLoginControlsDisabled(true);
     try {
       const data = await apiFetch("/api/auth/login", {
         method: "POST",
@@ -1045,18 +1059,34 @@ document.addEventListener("DOMContentLoaded", async () => {
           password: el("login-password").value,
         }),
       });
-      state.token = data.access_token;
-      localStorage.setItem("hub_token", state.token);
-      el("login-password").value = "";
-      el("login-dialog").close();
-      await enterWorkspace();
+      await completeAuthSession(data);
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
     } finally {
-      submitBtn.disabled = false;
+      setLoginControlsDisabled(false);
     }
   });
+
+  for (const quickBtn of document.querySelectorAll("[data-quick-preset]")) {
+    quickBtn.addEventListener("click", async () => {
+      const errBox = el("login-error-msg");
+      errBox.classList.add("hidden");
+      setLoginControlsDisabled(true);
+      try {
+        const data = await apiFetch("/api/auth/quick-login", {
+          method: "POST",
+          body: JSON.stringify({ preset: quickBtn.dataset.quickPreset }),
+        });
+        await completeAuthSession(data);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        setLoginControlsDisabled(false);
+      }
+    });
+  }
 
   el("logout-btn").addEventListener("click", signOut);
   el("bell-notice-btn").addEventListener("click", () => {

@@ -1,6 +1,8 @@
 """Authentication and session endpoints (R12)."""
 
+import os
 import sqlite3
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
@@ -14,8 +16,18 @@ from app.security import (
     validate_username,
     verify_password,
 )
+from app.services.clearance_service import list_all_clearances
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+QUICK_STAFF_PRESETS = {
+    "staff": "reg_staff",
+    "staff_registrar": "reg_staff",
+    "staff_library": "lib_staff",
+    "staff_accounting": "acct_staff",
+    "staff_osa": "osa_staff",
+}
+QUICK_STUDENT_PRESETS = {"student_cleared", "student_hold"}
 
 
 class LoginRequest(BaseModel):
@@ -23,29 +35,16 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class QuickLoginRequest(BaseModel):
+    preset: str
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
 
 
-@router.post("/login")
-def login(
-    body: LoginRequest,
-    conn: sqlite3.Connection = Depends(get_db),
-    settings: Settings = Depends(get_app_settings),
-):
-    try:
-        username = validate_username(body.username)
-    except ValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-
-    user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-    if user is None or not verify_password(body.password, user["password_hash"]):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
-        )
-
+def _build_login_response(user: sqlite3.Row, settings: Settings) -> dict:
     token = create_signed_token(
         {
             "typ": "access",
@@ -70,6 +69,93 @@ def login(
             "full_name": user["full_name"],
         },
     }
+
+
+def _find_quick_student_user(
+    conn: sqlite3.Connection, want_cleared: bool, seed_pw: str
+) -> Optional[sqlite3.Row]:
+    summaries = list_all_clearances(conn)
+    if not want_cleared:
+        # Prefer an ENROLLED student on HOLD so office holds are clearly illustrated, then fallback.
+        summaries.sort(key=lambda s: 0 if s.get("registrar_status") == "ENROLLED" else 1)
+
+    target_status = "CLEARED" if want_cleared else "HOLD"
+    for summary in summaries:
+        if summary["overall_status"] != target_status:
+            continue
+        user = conn.execute(
+            "SELECT * FROM users WHERE username = ? AND role = 'student'",
+            (summary["student_id"],),
+        ).fetchone()
+        if user is not None and verify_password(seed_pw, user["password_hash"]):
+            return user
+    return None
+
+
+@router.post("/login")
+def login(
+    body: LoginRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+):
+    try:
+        username = validate_username(body.username)
+    except ValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    if user is None or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+        )
+
+    return _build_login_response(user, settings)
+
+
+@router.post("/quick-login")
+def quick_login(
+    body: QuickLoginRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+):
+    preset = body.preset.strip().lower()
+    if preset not in QUICK_STUDENT_PRESETS and preset not in QUICK_STAFF_PRESETS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported quick sign-in preset",
+        )
+
+    seed_pw = os.environ.get("SEED_DEFAULT_PASSWORD", "")
+    if not settings.enable_quick_login or not seed_pw:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Quick sign-in is disabled",
+        )
+
+    if preset in QUICK_STAFF_PRESETS:
+        user = conn.execute(
+            "SELECT * FROM users WHERE username = ?",
+            (QUICK_STAFF_PRESETS[preset],),
+        ).fetchone()
+    else:
+        user = _find_quick_student_user(
+            conn, want_cleared=(preset == "student_cleared"), seed_pw=seed_pw
+        )
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No matching account is currently available for this preset",
+        )
+
+    if not verify_password(seed_pw, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Quick sign-in unavailable for this account",
+        )
+
+    return _build_login_response(user, settings)
 
 
 @router.get("/me")

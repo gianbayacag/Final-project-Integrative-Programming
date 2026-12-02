@@ -28,6 +28,7 @@ class Settings:
     registrar_timeout_seconds: float
     registrar_max_retries: int
     holidays_api_url: str
+    enable_quick_login: bool
 
 
 def _resolve_path(raw: str) -> Path:
@@ -70,4 +71,6 @@ def get_settings() -> Settings:
         holidays_api_url=os.environ.get(
             "HOLIDAYS_API_URL", "https://date.nager.at/api/v3/PublicHolidays/2026/PH"
         ),
+        enable_quick_login=os.environ.get("ENABLE_QUICK_LOGIN", "0").strip().lower()
+        in ("1", "true", "yes"),
     )
