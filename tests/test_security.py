@@ -1,0 +1,181 @@
+"""Security tests (R11-R17): auth, RBAC, SQLi, tampered/replayed files, signed QR slips, masking, hash chain."""
+
+import shutil
+import time
+
+from app.db import db_session
+from app.security import create_signed_token, verify_audit_chain, verify_password
+from scripts.process_drop_folder import process_drop_folder
+from tests.conftest import STARTER_DIR, copy_starter_drops
+
+
+def _login(client, username: str, password: str = "TestPass!2026") -> str:
+    resp = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert resp.status_code == 200
+    return resp.json()["access_token"]
+
+
+def test_salted_password_hashing_and_wrong_password(client, seeded_db):
+    with db_session(seeded_db["db_path"]) as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE username = 'hub_admin'").fetchone()
+    assert row["password_hash"].startswith("pbkdf2_sha256$")
+    assert verify_password("TestPass!2026", row["password_hash"])
+    assert not verify_password("WrongPassword", row["password_hash"])
+
+    bad_login = client.post("/api/auth/login", json={"username": "hub_admin", "password": "WrongPassword"})
+    assert bad_login.status_code == 401
+
+
+def test_expired_and_tampered_tokens_rejected(client):
+    expired = create_signed_token(
+        {"typ": "access", "sub": "hub_admin", "role": "admin", "office": "all"},
+        secret_key="test-app-secret-key-0123456789abcdef",
+        ttl_seconds=-10,
+    )
+    resp_exp = client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"})
+    assert resp_exp.status_code == 401
+    assert "expired" in resp_exp.json()["detail"].lower()
+
+    resp_bad = client.get("/api/auth/me", headers={"Authorization": "Bearer abc.def"})
+    assert resp_bad.status_code == 401
+
+
+def test_rbac_wrong_role_and_wrong_office_blocked(client):
+    student_tok = _login(client, "2026-29417")
+    assert client.get("/api/staff/students", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
+    assert client.post("/api/admin/run-imports", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
+    assert client.get("/api/clearance/me?student_id=2023-59928", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
+
+    lib_tok = _login(client, "lib_staff")
+    resp_wrong_office = client.post(
+        "/api/staff/clearances/2026-29417",
+        headers={"Authorization": f"Bearer {lib_tok}"},
+        json={"office": "accounting", "status": "CLEARED", "reason": "Bypass attempt"},
+    )
+    assert resp_wrong_office.status_code == 403
+
+
+def test_sql_injection_inputs_rejected_safely(client):
+    admin_tok = _login(client, "hub_admin")
+    # SQLi in login username
+    r1 = client.post("/api/auth/login", json={"username": "admin' OR '1'='1", "password": "x"})
+    assert r1.status_code == 400
+
+    # SQLi in path student_id
+    r2 = client.post(
+        "/api/staff/clearances/2026-29417' OR 1=1--",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+        json={"office": "library", "status": "CLEARED", "reason": "test"},
+    )
+    assert r2.status_code == 400
+
+    # SQLi in query filter
+    r3 = client.get(
+        "/api/staff/students?office=library' OR 1=1--",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+    )
+    assert r3.status_code == 400
+
+
+def test_tampered_drop_file_rejected_before_import(seeded_db):
+    tamper_src = STARTER_DIR / "tamper_tests"
+    for f in tamper_src.iterdir():
+        if f.is_file():
+            shutil.copy2(f, seeded_db["drop_dir"] / f.name)
+
+    with db_session(seeded_db["db_path"]) as conn:
+        result = process_drop_folder(
+            drop_dir=seeded_db["drop_dir"],
+            conn=conn,
+            hmac_key="it312-starter-demo-key-change-me",
+            log_dir=seeded_db["log_dir"],
+        )
+        # Ensure accounting clearance was NOT updated to CLEARED for tampered student
+        reject_rows = conn.execute("SELECT status, reason FROM processed_manifests").fetchall()
+
+    assert len(result["processed"]) == 0
+    assert len(result["rejected_files"]) == 1
+    assert "tampered" in result["rejected_files"][0]["reason"].lower()
+    assert (seeded_db["drop_dir"] / "rejected" / "accounting_balances_2026-11-20.csv").exists()
+    assert reject_rows[0]["status"] == "REJECTED"
+
+
+def test_replayed_manifest_rejected(seeded_db):
+    copy_starter_drops(seeded_db["drop_dir"])
+    with db_session(seeded_db["db_path"]) as conn:
+        first = process_drop_folder(
+            drop_dir=seeded_db["drop_dir"],
+            conn=conn,
+            hmac_key="it312-starter-demo-key-change-me",
+            log_dir=seeded_db["log_dir"],
+        )
+    assert len(first["processed"]) == 2
+
+    # Replay the exact same signed drop files again
+    copy_starter_drops(seeded_db["drop_dir"])
+    with db_session(seeded_db["db_path"]) as conn:
+        second = process_drop_folder(
+            drop_dir=seeded_db["drop_dir"],
+            conn=conn,
+            hmac_key="it312-starter-demo-key-change-me",
+            log_dir=seeded_db["log_dir"],
+        )
+    assert len(second["processed"]) == 0
+    assert len(second["rejected_files"]) == 2
+    assert all("replayed" in r["reason"].lower() for r in second["rejected_files"])
+
+
+def test_clearance_slip_issuance_and_verification(client):
+    student_tok = _login(client, "2026-29417")
+    slip_resp = client.get("/api/clearance/slip", headers={"Authorization": f"Bearer {student_tok}"})
+    assert slip_resp.status_code == 200
+    slip = slip_resp.json()
+    assert slip["short_code"].startswith("DNSC-")
+    assert slip["qr_image_data_url"].startswith("data:image/png;base64,")
+
+    staff_tok = _login(client, "lib_staff")
+    verify_resp = client.post(
+        "/api/clearance/verify",
+        headers={"Authorization": f"Bearer {staff_tok}"},
+        json={"token": slip["token"]},
+    )
+    assert verify_resp.status_code == 200
+    assert verify_resp.json()["valid"] is True
+
+    # Tampered slip fails
+    bad_verify = client.post(
+        "/api/clearance/verify",
+        headers={"Authorization": f"Bearer {staff_tok}"},
+        json={"token": slip["token"] + "tamper"},
+    )
+    assert bad_verify.status_code == 400
+
+
+def test_public_report_masks_student_ids(client):
+    student_tok = _login(client, "2026-29417")
+    resp = client.get("/api/reports/public", headers={"Authorization": f"Bearer {student_tok}"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["masked_ids"] is True
+    assert len(data["records"]) == 40
+    assert all("***" in r["student_id"] for r in data["records"])
+
+
+def test_hash_chain_audit_ledger_detects_tampering(client, seeded_db):
+    osa_tok = _login(client, "osa_staff")
+    client.post(
+        "/api/staff/student-affairs/2026-29417",
+        headers={"Authorization": f"Bearer {osa_tok}"},
+        json={"org_memberships": "SSG", "unreturned_equipment": 0, "notes": "All good"},
+    )
+    admin_tok = _login(client, "hub_admin")
+    audit_resp = client.get("/api/admin/audit-log", headers={"Authorization": f"Bearer {admin_tok}"})
+    assert audit_resp.status_code == 200
+    assert audit_resp.json()["chain_integrity"]["valid"] is True
+
+    # Simulate direct DB tampering on an audit row
+    with db_session(seeded_db["db_path"]) as conn:
+        conn.execute("UPDATE audit_log SET details = 'TAMPERED' WHERE seq_no = 1")
+        check = verify_audit_chain(conn)
+    assert check["valid"] is False
+    assert "Tampered" in check["error"]

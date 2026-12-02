@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f3d68">
+  <title>DNSC e-Clearance Hub</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1 class="brand-title">DNSC e-Clearance Hub</h1>
+        <p class="brand-subtitle">Integrated Student Clearance · Davao del Norte State College</p>
+      </div>
+      <div class="header-actions">
+        <span id="deadline-pill" class="badge badge-info">Deadline: loading…</span>
+        <button id="install-pwa-btn" type="button" class="secondary small hidden">Install App</button>
+        <span id="user-badge" class="badge badge-info hidden"></span>
+        <button id="logout-btn" type="button" class="secondary small hidden">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="global-status" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Login Card -->
+    <section id="login-section" class="card" aria-labelledby="login-heading">
+      <h2 id="login-heading">Sign in to DNSC e-Clearance Hub</h2>
+      <p>Use your student number (e.g. <code>2023-59928</code>) or office staff/admin username.</p>
+      <form id="login-form" method="POST" action="/api/auth/login">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="login-username">Username or Student ID <span aria-hidden="true">*</span></label>
+            <input
+              id="login-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              required
+              minlength="3"
+              maxlength="32"
+              aria-describedby="username-help"
+            >
+            <span id="username-help" class="brand-subtitle">Student ID (YYYY-NNNNN) or staff username</span>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password <span aria-hidden="true">*</span></label>
+            <div class="password-row">
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                required
+                minlength="6"
+              >
+              <button
+                id="toggle-password-btn"
+                type="button"
+                class="secondary"
+                aria-pressed="false"
+                aria-label="Show password"
+              >Show</button>
+            </div>
+          </div>
+        </div>
+        <button id="login-submit-btn" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <!-- Authenticated Workspace -->
+    <section id="workspace-section" class="hidden" aria-label="Clearance Workspace">
+      <nav class="tabs" role="tablist" aria-label="Workspace Views">
+        <button id="tab-student" type="button" role="tab" aria-selected="true" class="secondary">My Clearance &amp; QR Slip</button>
+        <button id="tab-staff" type="button" role="tab" aria-selected="false" class="secondary hidden">Staff Sign-Off &amp; Verify</button>
+        <button id="tab-public" type="button" role="tab" aria-selected="false" class="secondary">Posted Summary (Masked)</button>
+        <button id="tab-admin" type="button" role="tab" aria-selected="false" class="secondary hidden">Admin &amp; Audit Ledger</button>
+      </nav>
+
+      <!-- Student Panel -->
+      <section id="panel-student" class="card" role="tabpanel" aria-labelledby="tab-student">
+        <div class="grid-2">
+          <div>
+            <h2 id="student-name-heading">Student Clearance Status</h2>
+            <p id="student-meta" class="brand-subtitle"></p>
+            <p>
+              Overall Status: <span id="student-overall-badge" class="badge"></span>
+            </p>
+            <p id="student-deadline-info" class="brand-subtitle"></p>
+            <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="office-table-caption">
+              <table>
+                <caption id="office-table-caption" class="visually-hidden">Per-office clearance breakdown</caption>
+                <thead>
+                  <tr>
+                    <th>Office</th>
+                    <th>Status</th>
+                    <th>Reason / Remarks</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="student-offices-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3>Verifiable QR Clearance Slip</h3>
+            <div class="qr-box">
+              <img id="slip-qr-img" alt="QR Code for signed clearance slip" src="/static/icon-192.png">
+              <div>Short Code: <strong id="slip-short-code" class="mono">—</strong></div>
+              <div class="mono" id="slip-token-preview">Loading slip…</div>
+              <div class="inline-actions">
+                <button id="refresh-slip-btn" type="button" class="small">Refresh Slip</button>
+                <button id="copy-slip-btn" type="button" class="secondary small">Copy Slip Token</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Staff Panel -->
+      <section id="panel-staff" class="card hidden" role="tabpanel" aria-labelledby="tab-staff">
+        <h2>Office Staff Operations</h2>
+
+        <div class="grid-2">
+          <!-- Verify QR Slip Form -->
+          <form id="verify-slip-form" class="card" method="POST" action="/api/clearance/verify">
+            <h3>Verify Student Clearance Slip</h3>
+            <div class="form-group">
+              <label for="verify-token-input">Signed Slip Token <span aria-hidden="true">*</span></label>
+              <textarea id="verify-token-input" name="token" rows="2" required placeholder="Paste QR slip token here"></textarea>
+            </div>
+            <button type="submit">Verify Slip Authenticity</button>
+            <div id="verify-slip-result" class="status-banner hidden" role="status" aria-live="polite"></div>
+          </form>
+
+          <!-- Student Affairs (OSA) Manual Form -->
+          <form id="osa-form" class="card hidden" method="POST" action="/api/staff/student-affairs">
+            <h3>Student Affairs (OSA) Manual Entry</h3>
+            <div class="form-group">
+              <label for="osa-student-id">Student ID (YYYY-NNNNN) <span aria-hidden="true">*</span></label>
+              <input id="osa-student-id" name="student_id" type="text" required pattern="\d{4}-\d{5}" autocorrect="off" autocapitalize="none">
+            </div>
+            <div class="form-group">
+              <label for="osa-orgs">Org Memberships</label>
+              <input id="osa-orgs" name="org_memberships" type="text" placeholder="e.g., ICPEP, SSG">
+            </div>
+            <div class="form-group">
+              <label for="osa-equipment">Unreturned Equipment Count</label>
+              <input id="osa-equipment" name="unreturned_equipment" type="number" min="0" max="100" value="0" required>
+            </div>
+            <div class="form-group">
+              <label for="osa-notes">Notes</label>
+              <input id="osa-notes" name="notes" type="text" placeholder="Remarks or clearance note">
+            </div>
+            <button type="submit">Save OSA Record</button>
+          </form>
+        </div>
+
+        <!-- Staff Filter + Roster -->
+        <search>
+          <form id="staff-filter-form" class="filter-bar" method="GET" action="/api/staff/students">
+            <div class="form-group">
+              <label for="filter-office">Office</label>
+              <select id="filter-office" name="office">
+                <option value="">All offices</option>
+                <option value="registrar">Registrar</option>
+                <option value="library">Library</option>
+                <option value="accounting">Accounting</option>
+                <option value="student_affairs">Student Affairs</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="filter-status">Status</label>
+              <select id="filter-status" name="status">
+                <option value="">All statuses</option>
+                <option value="CLEARED">CLEARED</option>
+                <option value="HOLD">HOLD</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="filter-program">Program</label>
+              <select id="filter-program" name="program">
+                <option value="">All programs</option>
+                <option value="IT">IT</option>
+                <option value="IS">IS</option>
+                <option value="CRIM">CRIM</option>
+                <option value="AGRI">AGRI</option>
+                <option value="EDMATH">EDMATH</option>
+              </select>
+            </div>
+            <button type="submit">Filter Students</button>
+          </form>
+        </search>
+
+        <div class="inline-actions" style="margin-block-end: 1rem;">
+          <button id="export-csv-btn" type="button" class="secondary small">Download CSV</button>
+          <button id="export-json-btn" type="button" class="secondary small">Download JSON</button>
+          <button id="export-xml-btn" type="button" class="secondary small">Download XML</button>
+          <label style="display:inline-flex; align-items:center; gap:0.4rem; margin-left:0.5rem;">
+            <input id="export-masked-chk" type="checkbox" checked> Mask Student IDs in Export
+          </label>
+        </div>
+
+        <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="staff-table-caption">
+          <table>
+            <caption id="staff-table-caption" class="visually-hidden">Students clearance roster</caption>
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Name</th>
+                <th>Program</th>
+                <th>Overall</th>
+                <th>Office Statuses</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="staff-students-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Public Summary Panel -->
+      <section id="panel-public" class="card hidden" role="tabpanel" aria-labelledby="tab-public">
+        <h2>Posted Clearance Summary (Masked IDs)</h2>
+        <p id="public-summary-stats" class="brand-subtitle"></p>
+        <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="public-table-caption">
+          <table>
+            <caption id="public-table-caption" class="visually-hidden">Masked public clearance summary</caption>
+            <thead>
+              <tr>
+                <th>Masked ID</th>
+                <th>Name</th>
+                <th>Program</th>
+                <th>Registrar</th>
+                <th>Library</th>
+                <th>Accounting</th>
+                <th>Student Affairs</th>
+                <th>Overall</th>
+              </tr>
+            </thead>
+            <tbody id="public-summary-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Admin Panel -->
+      <section id="panel-admin" class="card hidden" role="tabpanel" aria-labelledby="tab-admin">
+        <h2>Admin Synchronization &amp; Hash-Chain Audit Ledger</h2>
+        <div class="inline-actions" style="margin-block-end: 1rem;">
+          <button id="sync-registrar-btn" type="button">Sync Registrar API &amp; Holidays</button>
+          <button id="run-imports-btn" type="button" class="secondary">Run Drop-Folder Importer</button>
+          <button id="refresh-audit-btn" type="button" class="secondary">Refresh Audit &amp; Reject Logs</button>
+        </div>
+
+        <div id="audit-chain-banner" class="status-banner" role="status">Audit Chain Status: —</div>
+
+        <h3>Hash-Chained Audit Log</h3>
+        <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="audit-table-caption">
+          <table>
+            <caption id="audit-table-caption" class="visually-hidden">Tamper-evident audit ledger</caption>
+            <thead>
+              <tr>
+                <th>Seq</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Student</th>
+                <th>Office</th>
+                <th>Details</th>
+                <th>Entry Hash</th>
+              </tr>
+            </thead>
+            <tbody id="audit-log-body"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:1.25rem;">Import Reject Log</h3>
+        <div class="table-wrapper responsive-stack" tabindex="0" role="region" aria-labelledby="reject-table-caption">
+          <table>
+            <caption id="reject-table-caption" class="visually-hidden">Rejected import rows</caption>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>File</th>
+                <th>Row Ref</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="reject-log-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
