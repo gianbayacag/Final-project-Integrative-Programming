@@ -1793,7 +1793,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       el("current-pw-input").value = "";
       el("new-pw-input").value = "";
       el("confirm-pw-input").value = "";
-      msgBox.textContent = "Password updated and recorded in the audit ledger.";
+      msgBox.textContent = "Password updated successfully.";
       msgBox.style.color = "var(--ok)";
       msgBox.classList.remove("hidden");
       showBanner("Password updated.");

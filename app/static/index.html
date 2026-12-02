@@ -17,24 +17,42 @@
 </head>
 <body>
   <!-- ===================================================================== -->
-  <!-- DIRECT DNSC INSTITUTIONAL SIGN-IN PAGE                                -->
+  <!-- SPLIT-SCREEN DNSC INSTITUTIONAL SIGN-IN PAGE                          -->
   <!-- ===================================================================== -->
   <main id="auth-view" class="auth-page">
-    <section class="auth-card" aria-labelledby="login-heading">
-      <div class="auth-card-header">
-        <div class="auth-seal-ring">
-          <img src="/static/dnsc-logo.png" alt="Davao del Norte State College Official Seal" width="64" height="64" fetchpriority="high">
+    <section class="auth-split-shell" aria-labelledby="login-heading">
+      <!-- Left Forest-Green Brand Panel -->
+      <div class="auth-brand-panel">
+        <div class="auth-brand-top">
+          <div class="auth-seal-ring">
+            <img src="/static/dnsc-logo.png" alt="Davao del Norte State College Official Seal" width="76" height="76" fetchpriority="high">
+          </div>
+          <p class="auth-college">Davao del Norte State College</p>
+          <h1 class="auth-title">DNSC e-Clearance Hub</h1>
+          <p class="auth-subtitle">
+            Unified end-of-semester clearance across the Registrar, Main Library, Accounting &amp; Cashier, and Student Affairs.
+          </p>
         </div>
-        <p class="auth-college">Davao del Norte State College</p>
-        <h1 id="login-heading" class="auth-title">DNSC e-Clearance Hub</h1>
-        <p class="auth-subtitle">Sign in with your Student ID or Office Module credentials</p>
+
+        <ul class="auth-office-list" aria-label="Integrated DNSC offices">
+          <li><span>01</span> Office of the Registrar</li>
+          <li><span>02</span> Main Library</li>
+          <li><span>03</span> Accounting &amp; Cashier</li>
+          <li><span>04</span> Student Affairs (OSA)</li>
+        </ul>
       </div>
 
-      <div class="auth-card-body">
+      <!-- Right Sign-In Form Panel -->
+      <div class="auth-form-panel">
+        <div>
+          <h2 id="login-heading" class="auth-form-title">Sign in</h2>
+          <p class="auth-form-lead">Enter your Student ID or Office credentials to continue.</p>
+        </div>
+
         <form id="login-form" method="POST" action="/api/auth/login">
           <div class="form-group">
             <label for="login-username">Student ID or Username <span aria-hidden="true">*</span></label>
-            <input id="login-username" name="username" type="text" placeholder="e.g. 2025-40073 or lib_staff" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required minlength="3" maxlength="32" autofocus>
+            <input id="login-username" name="username" type="text" placeholder="Enter Student ID or Username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required minlength="3" maxlength="32" autofocus>
           </div>
           <div class="form-group">
             <label for="login-password">Password <span aria-hidden="true">*</span></label>
@@ -65,7 +83,7 @@
           </div>
 
           <div class="quick-group">
-            <span class="quick-group-label">Office Staff Modules</span>
+            <span class="quick-group-label">Office Staff</span>
             <div class="quick-grid">
               <button type="button" class="quick-btn" data-quick-preset="staff_registrar">
                 <strong>Registrar Staff</strong>
@@ -615,7 +633,7 @@
                 </p>
                 <div class="form-group">
                   <label for="osa-inline-student">Student ID <span aria-hidden="true">*</span></label>
-                  <input id="osa-inline-student" type="text" required pattern="\d{4}-\d{5}" placeholder="e.g. 2026-29417" autocorrect="off" autocapitalize="none" spellcheck="false">
+                  <input id="osa-inline-student" type="text" required pattern="\d{4}-\d{5}" placeholder="YYYY-NNNNN" autocorrect="off" autocapitalize="none" spellcheck="false">
                 </div>
                 <div class="form-group">
                   <label for="osa-inline-orgs">Organization Memberships</label>
@@ -950,7 +968,6 @@
               <div class="card-header">
                 <div>
                   <h3 class="card-title">Change Password</h3>
-                  <p class="card-subtitle">Protected with salted PBKDF2-SHA256 hashing and logged to the audit chain</p>
                 </div>
               </div>
 
