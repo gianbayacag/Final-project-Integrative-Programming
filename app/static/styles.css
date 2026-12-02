@@ -1067,8 +1067,15 @@ textarea:user-invalid {
   border-block-start: 4px solid var(--hold);
 }
 
+.documents-header {
+  justify-content: center;
+  text-align: center;
+}
+
 .wallet-pass {
+  inline-size: 100%;
   max-inline-size: 460px;
+  margin: 0.75rem auto 2rem;
   border-radius: 20px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -1084,6 +1091,18 @@ textarea:user-invalid {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.wallet-pass-header .badge-cleared {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.wallet-pass-header .badge-hold {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
 }
 
 .wallet-avatar {
@@ -1500,12 +1519,19 @@ dialog.drawer-right {
   font-size: 1.15rem;
 }
 
+@page {
+  margin: 12mm;
+}
+
 @media print {
+  #auth-view,
   .green-sidebar,
   .main-topbar,
   .mobile-bottom-nav,
   .toast-banner,
+  .page-header,
   .no-print,
+  .content-area > section:not(#view-student-documents),
   dialog {
     display: none !important;
   }
@@ -1513,13 +1539,46 @@ dialog.drawer-right {
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    min-block-size: 0 !important;
   }
 
-  .app-frame {
-    display: block;
+  .app-frame,
+  .main-column,
+  .content-area,
+  #view-student-documents {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-inline-size: none !important;
+    min-block-size: 0 !important;
   }
 
-  .content-area {
-    padding: 0;
+  .wallet-pass {
+    margin: 1rem auto !important;
+    max-inline-size: 420px !important;
+    box-shadow: none !important;
+    border: 2px solid #0b4627 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .wallet-pass-header {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .wallet-qr-frame img {
+    inline-size: 220px !important;
+    block-size: 220px !important;
+  }
+
+  .short-code-pill {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid #94a3b8 !important;
   }
 }
