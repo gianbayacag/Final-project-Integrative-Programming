@@ -16,6 +16,18 @@ from app.security import (
 OFFICE_ORDER = ("registrar", "library", "accounting", "student_affairs")
 
 
+def revoke_student_slips(conn: sqlite3.Connection, student_id: str, reason: str) -> None:
+    """Revoke any previously active QR clearance slips when a hold is placed."""
+    conn.execute(
+        """
+        UPDATE issued_slips
+        SET revoked = 1, revoked_at = ?, revoke_reason = ?
+        WHERE student_id = ? AND revoked = 0
+        """,
+        (utc_now_iso(), reason[:250], student_id),
+    )
+
+
 def get_student_clearance_summary(conn: sqlite3.Connection, student_id: str) -> Optional[dict[str, Any]]:
     clean_id = validate_student_id(student_id)
     student = conn.execute("SELECT * FROM students WHERE student_id = ?", (clean_id,)).fetchone()
@@ -149,6 +161,8 @@ def update_office_clearance(
     )
 
     action = "SIGN_OFF" if clean_status == "CLEARED" else "HOLD"
+    if clean_status == "HOLD":
+        revoke_student_slips(conn, clean_id, f"{clean_office}: {clean_reason}")
     append_audit_log(
         conn,
         actor_username=actor_username,
@@ -206,6 +220,7 @@ def upsert_student_affairs_entry(
         reason = f"{unreturned_equipment} unreturned OSA equipment item(s)"
         if clean_notes:
             reason = f"{reason}: {clean_notes}"
+        revoke_student_slips(conn, clean_id, f"student_affairs: {reason}")
     else:
         status = "CLEARED"
         reason = clean_notes or (f"Cleared ({orgs})" if orgs else "No pending Student Affairs obligations")

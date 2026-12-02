@@ -127,6 +127,19 @@ def test_replayed_manifest_rejected(seeded_db):
 
 def test_clearance_slip_issuance_and_verification(client):
     student_tok = _login(client, "2026-29417")
+
+    # Locked while Accounting is still on HOLD
+    locked_resp = client.get("/api/clearance/slip", headers={"Authorization": f"Bearer {student_tok}"})
+    assert locked_resp.status_code == 403
+
+    # Clear Accounting so all 4 offices are CLEARED -> slip turns ON
+    acct_tok = _login(client, "acct_staff")
+    client.post(
+        "/api/staff/clearances/2026-29417",
+        headers={"Authorization": f"Bearer {acct_tok}"},
+        json={"office": "accounting", "status": "CLEARED", "reason": "Tuition settled"},
+    )
+
     slip_resp = client.get("/api/clearance/slip", headers={"Authorization": f"Bearer {student_tok}"})
     assert slip_resp.status_code == 200
     slip = slip_resp.json()
@@ -141,6 +154,7 @@ def test_clearance_slip_issuance_and_verification(client):
     )
     assert verify_resp.status_code == 200
     assert verify_resp.json()["valid"] is True
+    assert verify_resp.json()["revoked"] is False
 
     # Tampered slip fails
     bad_verify = client.post(
@@ -149,6 +163,27 @@ def test_clearance_slip_issuance_and_verification(client):
         json={"token": slip["token"] + "tamper"},
     )
     assert bad_verify.status_code == 400
+
+    # A later hold automatically revokes the previously issued slip
+    hold_resp = client.post(
+        "/api/staff/clearances/2026-29417",
+        headers={"Authorization": f"Bearer {staff_tok}"},
+        json={"office": "library", "status": "HOLD", "reason": "Unreturned reference book"},
+    )
+    assert hold_resp.status_code == 200
+
+    revoked_check = client.post(
+        "/api/clearance/verify",
+        headers={"Authorization": f"Bearer {staff_tok}"},
+        json={"token": slip["short_code"]},
+    )
+    assert revoked_check.status_code == 200
+    assert revoked_check.json()["valid"] is False
+    assert revoked_check.json()["revoked"] is True
+    assert "Unreturned reference book" in revoked_check.json()["revoke_reason"]
+
+    # Student slip is locked again
+    assert client.get("/api/clearance/slip", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
 
 
 def test_public_report_masks_student_ids(client):

@@ -103,5 +103,8 @@ CREATE TABLE IF NOT EXISTS issued_slips (
     overall_status TEXT NOT NULL,
     deadline_date TEXT NOT NULL,
     issued_at TEXT NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    revoked_at TEXT NOT NULL DEFAULT '',
+    revoke_reason TEXT NOT NULL DEFAULT '',
     FOREIGN KEY(student_id) REFERENCES students(student_id) ON DELETE CASCADE
 );

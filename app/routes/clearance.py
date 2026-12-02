@@ -115,6 +115,12 @@ def get_clearance_slip(
     if summary is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
 
+    if summary["overall_status"] != "CLEARED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="QR clearance slip turns on only when all four offices are cleared.",
+        )
+
     deadline = get_or_refresh_deadline(
         conn,
         api_url=settings.holidays_api_url,
@@ -131,8 +137,8 @@ def get_clearance_slip(
     conn.execute(
         """
         INSERT OR REPLACE INTO issued_slips
-            (short_code, student_id, token, overall_status, deadline_date, issued_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+            (short_code, student_id, token, overall_status, deadline_date, issued_at, revoked, revoked_at, revoke_reason)
+        VALUES (?, ?, ?, ?, ?, ?, 0, '', '')
         """,
         (
             slip["short_code"],
@@ -165,11 +171,11 @@ def verify_slip(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Slip token or short code is required")
 
     resolved_token = raw_input
-    short_code_used = ""
+    stored = None
     if raw_input.upper().startswith("DNSC-") and "." not in raw_input:
         short_code_used = raw_input.upper()
         stored = conn.execute(
-            "SELECT token FROM issued_slips WHERE short_code = ?",
+            "SELECT token, revoked, revoke_reason FROM issued_slips WHERE short_code = ?",
             (short_code_used,),
         ).fetchone()
         if stored is None:
@@ -178,6 +184,11 @@ def verify_slip(
                 detail=f"Invalid slip: short code '{short_code_used}' not recognized",
             )
         resolved_token = stored["token"]
+    else:
+        stored = conn.execute(
+            "SELECT token, revoked, revoke_reason FROM issued_slips WHERE token = ?",
+            (resolved_token,),
+        ).fetchone()
 
     try:
         payload = verify_clearance_slip_token(resolved_token, settings.slip_hmac_key)
@@ -188,18 +199,42 @@ def verify_slip(
     if summary is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student no longer in Hub")
 
-    append_audit_log(
-        conn,
-        actor_username=user["sub"],
-        actor_role=user["role"],
-        actor_office=user.get("office", ""),
-        action="SLIP_VERIFIED",
-        target_student_id=payload["student_id"],
-        office=user.get("office", ""),
-        details=f"Verified slip (issued_status={payload['overall_status']}, current_status={summary['overall_status']})",
-    )
+    db_revoked = stored is not None and int(stored["revoked"]) == 1
+    live_held = summary["overall_status"] != "CLEARED"
+    is_revoked = db_revoked or live_held
+    revoke_reason = ""
+    if is_revoked:
+        revoke_reason = (
+            (stored["revoke_reason"] if stored and stored["revoke_reason"] else "")
+            or "; ".join(summary["hold_reasons"])
+            or "Student clearance is currently on HOLD"
+        )
+        append_audit_log(
+            conn,
+            actor_username=user["sub"],
+            actor_role=user["role"],
+            actor_office=user.get("office", ""),
+            action="SLIP_VERIFICATION_REVOKED",
+            target_student_id=payload["student_id"],
+            office=user.get("office", ""),
+            details=f"Rejected revoked slip: {revoke_reason}",
+        )
+    else:
+        append_audit_log(
+            conn,
+            actor_username=user["sub"],
+            actor_role=user["role"],
+            actor_office=user.get("office", ""),
+            action="SLIP_VERIFIED",
+            target_student_id=payload["student_id"],
+            office=user.get("office", ""),
+            details=f"Verified active cleared slip for {payload['student_id']}",
+        )
+
     return {
-        "valid": True,
+        "valid": not is_revoked,
+        "revoked": is_revoked,
+        "revoke_reason": revoke_reason,
         "issued_status": payload["overall_status"],
         "current_status": summary["overall_status"],
         "deadline_date": payload["deadline_date"],

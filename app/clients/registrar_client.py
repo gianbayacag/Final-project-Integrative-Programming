@@ -174,6 +174,14 @@ def sync_students_to_db(
             reg_clearance = "HOLD"
             reg_reason = f"Registrar status is {reg_status}; Registrar clearance required"
             loa_holds += 1
+            conn.execute(
+                """
+                UPDATE issued_slips
+                SET revoked = 1, revoked_at = ?, revoke_reason = ?
+                WHERE student_id = ? AND revoked = 0
+                """,
+                (now, f"registrar: {reg_reason}"[:250], student_id),
+            )
 
         conn.execute(
             """

@@ -67,6 +67,15 @@ def apply_clearance_record(
     )
 
     action = "IMPORT_CLEARED" if status == "CLEARED" else "IMPORT_HOLD"
+    if status == "HOLD":
+        conn.execute(
+            """
+            UPDATE issued_slips
+            SET revoked = 1, revoked_at = ?, revoke_reason = ?
+            WHERE student_id = ? AND revoked = 0
+            """,
+            (now, f"{office}: {record.reason}"[:250], student_id),
+        )
     append_audit_log(
         conn,
         actor_username=actor_username,

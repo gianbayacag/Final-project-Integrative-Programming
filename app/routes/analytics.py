@@ -83,10 +83,11 @@ def _compute_core_metrics(conn: sqlite3.Connection, settings: Settings) -> tuple
 
 @router.get("/public-stats")
 def get_public_stats(
+    _user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
-    """Anonymized campus-wide clearance pulse for login hero and student dashboard."""
+    """Campus-wide clearance metrics restricted to authenticated Staff and Admin dashboards."""
     _, payload = _compute_core_metrics(conn, settings)
     return payload
 

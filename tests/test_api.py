@@ -142,15 +142,20 @@ def test_process_drop_folder_archives_and_writes_log(seeded_db):
 
 
 def test_analytics_public_and_staff_overview(client):
-    pub = client.get("/api/analytics/public-stats")
+    # Unauthenticated and student access to analytics must be blocked
+    assert client.get("/api/analytics/public-stats").status_code == 401
+    assert client.get("/api/analytics/overview").status_code == 401
+
+    student_tok = _login(client, "2026-29417")
+    assert client.get("/api/analytics/public-stats", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
+    assert client.get("/api/analytics/overview", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
+
+    admin_tok = _login(client, "hub_admin")
+    pub = client.get("/api/analytics/public-stats", headers={"Authorization": f"Bearer {admin_tok}"})
     assert pub.status_code == 200
     assert pub.json()["total_students"] == 40
     assert len(pub.json()["office_summary"]) == 4
 
-    student_tok = _login(client, "2026-29417")
-    assert client.get("/api/analytics/overview", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
-
-    admin_tok = _login(client, "hub_admin")
     ov = client.get("/api/analytics/overview", headers={"Authorization": f"Bearer {admin_tok}"})
     assert ov.status_code == 200
     data = ov.json()
@@ -160,6 +165,13 @@ def test_analytics_public_and_staff_overview(client):
 
 
 def test_short_code_slip_verification_and_password_change(client):
+    acct_tok = _login(client, "acct_staff")
+    client.post(
+        "/api/staff/clearances/2026-29417",
+        headers={"Authorization": f"Bearer {acct_tok}"},
+        json={"office": "accounting", "status": "CLEARED", "reason": "Paid in full"},
+    )
+
     student_tok = _login(client, "2026-29417")
     slip = client.get("/api/clearance/slip", headers={"Authorization": f"Bearer {student_tok}"}).json()
 
@@ -171,6 +183,7 @@ def test_short_code_slip_verification_and_password_change(client):
     )
     assert verify.status_code == 200
     assert verify.json()["valid"] is True
+    assert verify.json()["revoked"] is False
 
     # Change password and re-login
     bad_pw = client.post(

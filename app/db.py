@@ -22,6 +22,13 @@ def init_db(db_path: Path) -> None:
     schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
     with get_connection(db_path) as conn:
         conn.executescript(schema_sql)
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(issued_slips)").fetchall()}
+        if "revoked" not in cols:
+            conn.execute("ALTER TABLE issued_slips ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0")
+        if "revoked_at" not in cols:
+            conn.execute("ALTER TABLE issued_slips ADD COLUMN revoked_at TEXT NOT NULL DEFAULT ''")
+        if "revoke_reason" not in cols:
+            conn.execute("ALTER TABLE issued_slips ADD COLUMN revoke_reason TEXT NOT NULL DEFAULT ''")
         conn.commit()
 
 
