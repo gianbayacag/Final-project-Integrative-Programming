@@ -361,118 +361,158 @@ textarea:user-invalid {
 }
 
 /* ========================================================================== */
-/* Clean DNSC Editorial Landing View                                          */
+/* Direct DNSC Institutional Sign-In Page & Account Profile                   */
 /* ========================================================================== */
-.landing-shell {
-  max-inline-size: 1120px;
-  margin-inline: auto;
-  padding: 3.5rem 1.25rem 4rem;
+.auth-page {
+  min-block-size: 100dvh;
+  padding: 2rem 1rem;
   display: grid;
-  gap: 3rem;
+  place-items: center;
+  background:
+    radial-gradient(circle at 15% 15%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 45%),
+    radial-gradient(circle at 85% 85%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 45%),
+    var(--bg);
 }
 
-.landing-hero {
-  display: grid;
-  grid-template-columns: 1fr 1.05fr;
-  gap: 2.5rem;
-  align-items: center;
+.auth-card {
+  inline-size: 100%;
+  max-inline-size: 470px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 18px 44px rgb(9 22 15 / 0.12);
 }
 
-@media (width < 840px) {
-  .landing-hero {
-    grid-template-columns: 1fr;
-    gap: 1.75rem;
-  }
+.auth-card-header {
+  background: linear-gradient(145deg, #0b4627, #156e3d);
+  color: #ffffff;
+  padding: 1.65rem 1.5rem 1.4rem;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.35rem;
+}
 
-  .landing-shell {
-    padding-block-start: 1.75rem;
-  }
+.auth-seal-ring {
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  padding: 3px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+  margin-block-end: 0.25rem;
+}
+
+.auth-seal-ring img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+}
+
+.auth-college {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.auth-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.auth-subtitle {
+  margin: 0.1rem 0 0;
+  font-size: 0.83rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.auth-card-body {
+  padding: 1.45rem 1.5rem 1.55rem;
+  display: grid;
+  gap: 1.15rem;
 }
 
 .landing-college {
-  margin: 0 0 0.45rem;
-  font-size: 0.92rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--brand);
 }
 
-.landing-title {
-  margin: 0 0 0.85rem;
-  font-size: clamp(2rem, 3.8vw, 2.75rem);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+.account-hero-card {
+  background: linear-gradient(135deg, #0b4627, #15803d);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 1.35rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: 0 8px 22px rgb(11 70 39 / 0.16);
 }
 
-.landing-lead {
-  margin: 0 0 1.5rem;
-  font-size: 1.02rem;
-  color: var(--muted);
-  max-inline-size: 46ch;
+.account-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
-.landing-visual {
-  border-radius: 20px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  box-shadow: 0 14px 36px rgb(15 41 34 / 0.1);
-  background: linear-gradient(145deg, #2d7a5e, #114b36);
-  aspect-ratio: 16 / 10;
-}
-
-.landing-visual svg {
-  inline-size: 100%;
-  block-size: 100%;
-  display: block;
-}
-
-.feature-trio {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
-}
-
-@media (width < 780px) {
-  .feature-trio {
-    grid-template-columns: 1fr;
-  }
-}
-
-.feature-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.35rem;
-  display: grid;
-  gap: 0.65rem;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.03);
-}
-
-.feature-num {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.feature-icon {
-  inline-size: 38px;
-  block-size: 38px;
+.account-avatar-lg {
+  inline-size: 56px;
+  block-size: 56px;
   border-radius: 50%;
-  background-color: var(--brand-soft);
-  color: var(--brand);
+  background-color: rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  color: #ffffff;
   display: grid;
   place-items: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  flex-shrink: 0;
 }
 
-.feature-card h3 {
-  margin: 0.25rem 0 0;
-  font-size: 1.02rem;
-}
-
-.feature-card p {
+.account-dl {
   margin: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.account-dl-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-block-end: 0.55rem;
+  border-block-end: 1px dashed var(--border);
   font-size: 0.88rem;
+}
+
+.account-dl-row:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+.account-dl-row dt {
   color: var(--muted);
+  font-weight: 600;
+}
+
+.account-dl-row dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
 }
 
 /* ========================================================================== */

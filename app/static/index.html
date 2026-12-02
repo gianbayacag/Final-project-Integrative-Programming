@@ -17,88 +17,76 @@
 </head>
 <body>
   <!-- ===================================================================== -->
-  <!-- CLEAN DNSC LANDING PAGE                                               -->
+  <!-- DIRECT DNSC INSTITUTIONAL SIGN-IN PAGE                                -->
   <!-- ===================================================================== -->
-  <main id="auth-view" class="landing-shell">
-    <section class="landing-hero" aria-labelledby="landing-heading">
-      <div>
-        <div class="landing-brand-row">
-          <img class="dnsc-seal-img" src="/static/dnsc-logo.png" alt="Davao del Norte State College Official Seal" width="58" height="58" fetchpriority="high">
-          <p class="landing-college" style="margin:0;">Davao del Norte State College</p>
+  <main id="auth-view" class="auth-page">
+    <section class="auth-card" aria-labelledby="login-heading">
+      <div class="auth-card-header">
+        <div class="auth-seal-ring">
+          <img src="/static/dnsc-logo.png" alt="Davao del Norte State College Official Seal" width="64" height="64" fetchpriority="high">
         </div>
-        <h1 id="landing-heading" class="landing-title">DNSC e-Clearance Hub</h1>
-        <p class="landing-lead">
-          Registrar, Library, Accounting, and Student Affairs clearance in one place.
-          Sign in to see your own status, or to hold and sign off for your assigned office module.
-        </p>
-        <button id="open-login-btn" type="button">Sign in</button>
+        <p class="auth-college">Davao del Norte State College</p>
+        <h1 id="login-heading" class="auth-title">DNSC e-Clearance Hub</h1>
+        <p class="auth-subtitle">Sign in with your Student ID or Office Module credentials</p>
       </div>
 
-      <div class="landing-visual" aria-hidden="true">
-        <svg viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="skyGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#86efac" stop-opacity="0.35"/>
-              <stop offset="55%" stop-color="#15803d" stop-opacity="0.72"/>
-              <stop offset="100%" stop-color="#064e3b" stop-opacity="0.95"/>
-            </linearGradient>
-            <linearGradient id="glassGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#d1fae5" stop-opacity="0.68"/>
-              <stop offset="100%" stop-color="#065f46" stop-opacity="0.88"/>
-            </linearGradient>
-          </defs>
-          <rect width="640" height="400" fill="url(#skyGrad)"/>
-          <polygon points="270,130 640,185 640,400 270,400" fill="#065f46" fill-opacity="0.55" stroke="#a7f3d0" stroke-opacity="0.3"/>
-          <line x1="270" y1="185" x2="640" y2="232" stroke="#a7f3d0" stroke-opacity="0.28" stroke-width="2"/>
-          <line x1="270" y1="255" x2="640" y2="294" stroke="#a7f3d0" stroke-opacity="0.28" stroke-width="2"/>
-          <line x1="270" y1="325" x2="640" y2="355" stroke="#a7f3d0" stroke-opacity="0.28" stroke-width="2"/>
-          <rect x="115" y="100" width="175" height="300" rx="88" fill="url(#glassGrad)" stroke="#d1fae5" stroke-opacity="0.45" stroke-width="2"/>
-          <ellipse cx="202" cy="96" rx="108" ry="38" fill="#a7f3d0" fill-opacity="0.35" stroke="#ecfdf5" stroke-opacity="0.6" stroke-width="2"/>
-          <ellipse cx="202" cy="78" rx="92" ry="30" fill="#ecfdf5" fill-opacity="0.45"/>
-          <circle cx="202" cy="54" r="24" fill="#ffffff" fill-opacity="0.92"/>
-          <image href="/static/dnsc-logo.png" x="180" y="32" width="44" height="44"/>
-          <line x1="158" y1="125" x2="158" y2="400" stroke="#ecfdf5" stroke-opacity="0.28" stroke-width="2"/>
-          <line x1="202" y1="128" x2="202" y2="400" stroke="#ecfdf5" stroke-opacity="0.28" stroke-width="2"/>
-          <line x1="246" y1="125" x2="246" y2="400" stroke="#ecfdf5" stroke-opacity="0.28" stroke-width="2"/>
-          <line x1="115" y1="210" x2="290" y2="210" stroke="#ecfdf5" stroke-opacity="0.25" stroke-width="2"/>
-          <line x1="115" y1="295" x2="290" y2="295" stroke="#ecfdf5" stroke-opacity="0.25" stroke-width="2"/>
-        </svg>
+      <div class="auth-card-body">
+        <form id="login-form" method="POST" action="/api/auth/login">
+          <div class="form-group">
+            <label for="login-username">Student ID or Username <span aria-hidden="true">*</span></label>
+            <input id="login-username" name="username" type="text" placeholder="e.g. 2025-40073 or lib_staff" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required minlength="3" maxlength="32" autofocus>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password <span aria-hidden="true">*</span></label>
+            <div class="password-row">
+              <input id="login-password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" enterkeyhint="done" required minlength="6">
+              <button id="toggle-password-btn" type="button" class="secondary" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div id="login-error-msg" class="field-hint hidden" style="color: var(--hold); margin-block-end:0.75rem;" role="alert"></div>
+          <button id="login-submit-btn" type="submit" style="inline-size:100%;">Sign in</button>
+        </form>
+
+        <div class="quick-signin-section" aria-label="Quick sign-in options">
+          <div class="quick-divider"><span>Quick Sign-In</span></div>
+
+          <div class="quick-group">
+            <span class="quick-group-label">Students</span>
+            <div class="quick-grid">
+              <button type="button" class="quick-btn ok" data-quick-preset="student_cleared">
+                <strong>Student · Cleared</strong>
+                <span>All 4 offices cleared</span>
+              </button>
+              <button type="button" class="quick-btn hold" data-quick-preset="student_hold">
+                <strong>Student · Not Cleared</strong>
+                <span>Has pending hold</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="quick-group">
+            <span class="quick-group-label">Office Staff Modules</span>
+            <div class="quick-grid">
+              <button type="button" class="quick-btn" data-quick-preset="staff_registrar">
+                <strong>Registrar Staff</strong>
+                <span>Registrar module</span>
+              </button>
+              <button type="button" class="quick-btn" data-quick-preset="staff_library">
+                <strong>Library Staff</strong>
+                <span>Main Library module</span>
+              </button>
+              <button type="button" class="quick-btn" data-quick-preset="staff_accounting">
+                <strong>Accounting Staff</strong>
+                <span>Accounting module</span>
+              </button>
+              <button type="button" class="quick-btn" data-quick-preset="staff_osa">
+                <strong>OSA Staff</strong>
+                <span>Student Affairs module</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-    </section>
-
-    <section class="feature-trio" aria-label="How the e-Clearance Hub works">
-      <article class="feature-card">
-        <span class="feature-num">01</span>
-        <div class="feature-icon" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>
-          </svg>
-        </div>
-        <h3>Students</h3>
-        <p>See Registrar, Library, Accounting, and Student Affairs together, including exact hold reasons and the clearance deadline.</p>
-      </article>
-
-      <article class="feature-card">
-        <span class="feature-num">02</span>
-        <div class="feature-icon" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-          </svg>
-        </div>
-        <h3>Staff</h3>
-        <p>Hold or sign off only for your own office. Library staff cannot clear Accounting, and every change is audit-logged.</p>
-      </article>
-
-      <article class="feature-card">
-        <span class="feature-num">03</span>
-        <div class="feature-icon" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>
-          </svg>
-        </div>
-        <h3>Clearance slip</h3>
-        <p>A signed QR slip turns on only when all four offices are cleared. A later hold automatically revokes it.</p>
-      </article>
     </section>
   </main>
 
@@ -908,6 +896,93 @@
             </div>
           </div>
         </section>
+
+        <!-- ================================================================= -->
+        <!-- SHARED CONSISTENT ACCOUNT & SECURITY VIEW                         -->
+        <!-- ================================================================= -->
+        <section id="view-account" class="hidden" aria-labelledby="account-heading">
+          <div class="page-header">
+            <div>
+              <h1 id="account-heading" class="page-title">Account &amp; Security</h1>
+              <p class="page-subtitle">Your DNSC portal identity, assigned module scope, and password settings.</p>
+            </div>
+          </div>
+
+          <div class="account-hero-card" style="margin-block-end: 1.25rem;">
+            <div class="account-hero-left">
+              <div id="acc-avatar" class="account-avatar-lg">U</div>
+              <div>
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.55rem;">
+                  <h2 id="acc-full-name" style="margin:0; font-size:1.25rem; font-weight:800;">—</h2>
+                  <span id="acc-role-badge" class="sidebar-module-pill" style="margin:0;">Portal</span>
+                </div>
+                <p id="acc-subline" style="margin:0.25rem 0 0; font-size:0.86rem; opacity:0.88;">—</p>
+              </div>
+            </div>
+            <button id="acc-signout-btn" type="button" class="secondary small" style="background:rgba(255,255,255,0.14); color:#ffffff; border-color:rgba(255,255,255,0.3);">
+              Sign Out
+            </button>
+          </div>
+
+          <div class="charts-grid">
+            <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:1.25rem;">
+              <div>
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Profile &amp; Access Scope</h3>
+                    <p class="card-subtitle">Verified institutional account details</p>
+                  </div>
+                </div>
+                <dl id="acc-details-list" class="account-dl"></dl>
+              </div>
+
+              <div style="border-block-start: 1px solid var(--border); padding-block-start: 1rem;">
+                <span class="quick-group-label" style="display:block; margin-block-end:0.5rem;">Appearance Theme</span>
+                <div class="facet-pills" style="margin:0;" role="group" aria-label="Appearance theme">
+                  <button id="acc-theme-auto" type="button" class="facet-pill" data-theme-choice="auto" aria-pressed="true">Auto (System)</button>
+                  <button id="acc-theme-light" type="button" class="facet-pill" data-theme-choice="light" aria-pressed="false">Light</button>
+                  <button id="acc-theme-dark" type="button" class="facet-pill" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                </div>
+              </div>
+            </div>
+
+            <form id="password-modal-form" class="card" method="POST" action="/api/auth/change-password">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Change Password</h3>
+                  <p class="card-subtitle">Protected with salted PBKDF2-SHA256 hashing and logged to the audit chain</p>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="current-pw-input">Current Password <span aria-hidden="true">*</span></label>
+                <div class="password-row">
+                  <input id="current-pw-input" name="current_password" type="password" autocomplete="current-password" required minlength="6">
+                  <button id="toggle-curr-pw-btn" type="button" class="secondary small" aria-pressed="false">Show</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="new-pw-input">New Password (6+ characters) <span aria-hidden="true">*</span></label>
+                <div class="password-row">
+                  <input id="new-pw-input" name="new_password" type="password" autocomplete="new-password" required minlength="6">
+                  <button id="toggle-new-pw-btn" type="button" class="secondary small" aria-pressed="false">Show</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="confirm-pw-input">Confirm New Password <span aria-hidden="true">*</span></label>
+                <input id="confirm-pw-input" name="confirm_password" type="password" autocomplete="new-password" required minlength="6">
+              </div>
+
+              <div id="account-pw-msg" class="field-hint hidden" style="margin-block-end:0.75rem; font-weight:600;" role="status"></div>
+
+              <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="submit">Update Password</button>
+              </div>
+            </form>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -962,76 +1037,6 @@
   <!-- ===================================================================== -->
   <!-- DIALOGS & SLIDE-OVER INSPECTOR DRAWER                                 -->
   <!-- ===================================================================== -->
-  <dialog id="login-dialog" closedby="any" aria-labelledby="login-heading">
-    <div class="dialog-body">
-      <div class="dialog-header">
-        <div style="display:flex; align-items:center; gap:0.75rem;">
-          <img class="dnsc-seal-img" src="/static/dnsc-logo.png" alt="DNSC Official Seal" width="44" height="44" fetchpriority="low">
-          <div>
-            <p class="landing-college" style="margin:0;">DNSC e-Clearance Hub</p>
-            <h1 id="login-heading">Sign in</h1>
-          </div>
-        </div>
-        <button id="close-login-dialog" type="button" class="ghost small">Close</button>
-      </div>
-      <form id="login-form" method="POST" action="/api/auth/login">
-        <div class="form-group">
-          <label for="login-username">Student ID or Username <span aria-hidden="true">*</span></label>
-          <input id="login-username" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required minlength="3" maxlength="32" autofocus>
-        </div>
-        <div class="form-group">
-          <label for="login-password">Password <span aria-hidden="true">*</span></label>
-          <div class="password-row">
-            <input id="login-password" name="password" type="password" autocomplete="current-password" enterkeyhint="done" required minlength="6">
-            <button id="toggle-password-btn" type="button" class="secondary" aria-pressed="false" aria-label="Show password">Show</button>
-          </div>
-        </div>
-        <div id="login-error-msg" class="field-hint hidden" style="color: var(--hold); margin-block-end:0.75rem;" role="alert"></div>
-        <button id="login-submit-btn" type="submit" style="inline-size:100%;">Sign in</button>
-      </form>
-
-      <div class="quick-signin-section" aria-label="Quick sign-in options">
-        <div class="quick-divider"><span>Quick Sign-In</span></div>
-
-        <div class="quick-group">
-          <span class="quick-group-label">Students</span>
-          <div class="quick-grid">
-            <button type="button" class="quick-btn ok" data-quick-preset="student_cleared">
-              <strong>Student · Cleared</strong>
-              <span>All 4 offices cleared</span>
-            </button>
-            <button type="button" class="quick-btn hold" data-quick-preset="student_hold">
-              <strong>Student · Not Cleared</strong>
-              <span>Has pending hold</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="quick-group">
-          <span class="quick-group-label">Office Staff</span>
-          <div class="quick-grid">
-            <button type="button" class="quick-btn" data-quick-preset="staff_registrar">
-              <strong>Registrar Staff</strong>
-              <span>Registrar office</span>
-            </button>
-            <button type="button" class="quick-btn" data-quick-preset="staff_library">
-              <strong>Library Staff</strong>
-              <span>Main Library</span>
-            </button>
-            <button type="button" class="quick-btn" data-quick-preset="staff_accounting">
-              <strong>Accounting Staff</strong>
-              <span>Accounting &amp; Cashier</span>
-            </button>
-            <button type="button" class="quick-btn" data-quick-preset="staff_osa">
-              <strong>OSA Staff</strong>
-              <span>Student Affairs</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </dialog>
-
   <dialog id="student-drawer" class="drawer-right" closedby="any" aria-labelledby="drawer-student-name">
     <div class="dialog-body">
       <div class="dialog-header">
@@ -1099,29 +1104,6 @@
         <div class="inline-actions" style="justify-content:flex-end;">
           <button id="cancel-osa-dialog" type="button" class="secondary">Cancel</button>
           <button type="submit">Save Record</button>
-        </div>
-      </form>
-    </div>
-  </dialog>
-
-  <dialog id="password-dialog" closedby="any" aria-labelledby="password-dialog-title">
-    <div class="dialog-body">
-      <div class="dialog-header">
-        <h1 id="password-dialog-title">Account &amp; Password</h1>
-        <button id="close-password-dialog" type="button" class="ghost small">Close</button>
-      </div>
-      <form id="password-modal-form" method="POST" action="/api/auth/change-password">
-        <div class="form-group">
-          <label for="current-pw-input">Current Password <span aria-hidden="true">*</span></label>
-          <input id="current-pw-input" name="current_password" type="password" autocomplete="current-password" required minlength="6" autofocus>
-        </div>
-        <div class="form-group">
-          <label for="new-pw-input">New Password (6+ characters) <span aria-hidden="true">*</span></label>
-          <input id="new-pw-input" name="new_password" type="password" autocomplete="new-password" required minlength="6">
-        </div>
-        <div class="inline-actions" style="justify-content:flex-end;">
-          <button id="cancel-password-dialog" type="button" class="secondary">Cancel</button>
-          <button type="submit">Update Password</button>
         </div>
       </form>
     </div>

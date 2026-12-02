@@ -159,13 +159,51 @@ def quick_login(
 
 
 @router.get("/me")
-def me(user: dict = Depends(get_current_user)):
+def me(
+    user: dict = Depends(get_current_user),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    role = user["role"]
+    office = user.get("office") or None
+    student_id = user.get("student_id") or None
+    full_name = user.get("full_name", "")
+    first_name = ""
+    last_name = ""
+    email = ""
+    program_code = ""
+    program_name = ""
+    year_level = None
+    registrar_status = ""
+
+    if role == "student" and student_id:
+        st = conn.execute(
+            "SELECT * FROM students WHERE student_id = ?",
+            (student_id,),
+        ).fetchone()
+        if st is not None:
+            first_name = st["first_name"]
+            last_name = st["last_name"]
+            mi = f" {st['middle_initial']}." if st["middle_initial"] else ""
+            full_name = f"{last_name}, {first_name}{mi}"
+            email = st["email"]
+            program_code = st["program_code"]
+            program_name = st["program_name"]
+            year_level = int(st["year_level"])
+            registrar_status = st["registrar_status"]
+
     return {
         "username": user["sub"],
-        "role": user["role"],
-        "office": user.get("office") or None,
-        "student_id": user.get("student_id") or None,
-        "full_name": user.get("full_name", ""),
+        "role": role,
+        "office": office,
+        "student_id": student_id,
+        "full_name": full_name,
+        "first_name": first_name,
+        "last_name": last_name,
+        "email": email,
+        "program_code": program_code,
+        "program_name": program_name,
+        "year_level": year_level,
+        "registrar_status": registrar_status,
     }
 
 

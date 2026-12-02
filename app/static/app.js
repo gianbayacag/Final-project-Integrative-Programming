@@ -43,6 +43,8 @@ const STAFF_VIEWS = new Set([
   "view-admin",
 ]);
 
+const SHARED_VIEWS = new Set(["view-account"]);
+
 const MODULE_META = {
   registrar: {
     moduleTitle: "Office of the Registrar Module",
@@ -123,8 +125,22 @@ function formatPhp(val) {
 }
 
 function getInitials(name, fallback = "U") {
-  const parts = (name || "").split(/[\s,]+/).filter(Boolean);
+  const raw = (name || "").trim();
+  if (!raw) return fallback;
+  if (raw.includes(",")) {
+    const afterComma = raw.split(",")[1]?.trim();
+    if (afterComma) return afterComma[0].toUpperCase();
+  }
+  const parts = raw.split(/[\s,]+/).filter(Boolean);
   return parts.length ? parts[0][0].toUpperCase() : fallback;
+}
+
+function getUserInitial(user) {
+  if (!user) return "U";
+  if (user.first_name && user.first_name.trim()) {
+    return user.first_name.trim()[0].toUpperCase();
+  }
+  return getInitials(user.full_name || user.username, "U");
 }
 
 async function apiFetch(path, options = {}) {
@@ -166,19 +182,28 @@ function updateThemeButtonLabel() {
   el("theme-toggle-btn").textContent = stored
     ? `Theme: ${stored === "dark" ? "Dark" : "Light"}`
     : `Theme: Auto (${rendered})`;
+
+  const activeChoice = stored === "dark" || stored === "light" ? stored : "auto";
+  for (const btn of document.querySelectorAll("[data-theme-choice]")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.themeChoice === activeChoice));
+  }
 }
 
-function toggleTheme() {
+function applyThemeChoice(choice) {
   const meta = document.querySelector('meta[name="color-scheme"]');
-  const target = getRenderedScheme() === "dark" ? "light" : "dark";
-  if (target === getSystemScheme()) {
+  if (choice === "auto") {
     localStorage.removeItem("color-scheme");
     meta.content = "light dark";
   } else {
-    localStorage.setItem("color-scheme", target);
-    meta.content = target;
+    localStorage.setItem("color-scheme", choice);
+    meta.content = choice;
   }
   updateThemeButtonLabel();
+}
+
+function toggleTheme() {
+  const target = getRenderedScheme() === "dark" ? "light" : "dark";
+  applyThemeChoice(target === getSystemScheme() ? "auto" : target);
 }
 
 function initDialogs() {
@@ -247,18 +272,20 @@ async function switchView(viewId) {
   const role = state.user?.role;
   const office = state.user?.office || "";
 
-  if (role === "student") {
-    if (!STUDENT_VIEWS.has(viewId)) viewId = "view-student-dashboard";
-  } else {
-    if (!STAFF_VIEWS.has(viewId)) viewId = "view-analytics";
-    if (role !== "admin" && viewId === "view-admin") viewId = "view-analytics";
-    if (role !== "staff" && viewId === "view-office-tool") viewId = "view-analytics";
-    if (role === "staff" && office !== "registrar" && viewId === "view-public") {
-      viewId = "view-analytics";
+  if (!SHARED_VIEWS.has(viewId)) {
+    if (role === "student") {
+      if (!STUDENT_VIEWS.has(viewId)) viewId = "view-student-dashboard";
+    } else {
+      if (!STAFF_VIEWS.has(viewId)) viewId = "view-analytics";
+      if (role !== "admin" && viewId === "view-admin") viewId = "view-analytics";
+      if (role !== "staff" && viewId === "view-office-tool") viewId = "view-analytics";
+      if (role === "staff" && office !== "registrar" && viewId === "view-public") {
+        viewId = "view-analytics";
+      }
     }
   }
 
-  for (const id of [...STUDENT_VIEWS, ...STAFF_VIEWS]) {
+  for (const id of [...STUDENT_VIEWS, ...STAFF_VIEWS, ...SHARED_VIEWS]) {
     el(id)?.classList.toggle("hidden", id !== viewId);
   }
   for (const btn of document.querySelectorAll("[data-view]")) {
@@ -267,6 +294,11 @@ async function switchView(viewId) {
     } else {
       btn.removeAttribute("aria-current");
     }
+  }
+
+  if (viewId === "view-account") {
+    renderAccountView();
+    return;
   }
 
   if (role === "student") {
@@ -1180,6 +1212,70 @@ async function downloadAuthenticatedFile(url, filename) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Shared Account & Security View                                             */
+/* -------------------------------------------------------------------------- */
+function appendDetailRow(dl, label, value) {
+  const row = document.createElement("div");
+  row.className = "account-dl-row";
+  const dt = document.createElement("dt");
+  dt.textContent = label;
+  const dd = document.createElement("dd");
+  dd.textContent = value || "—";
+  row.append(dt, dd);
+  dl.appendChild(row);
+}
+
+function renderAccountView() {
+  const u = state.user;
+  if (!u) return;
+
+  const isStudent = u.role === "student";
+  const isStaff = u.role === "staff";
+  const staffOffice = u.office || "";
+  const displayName = u.full_name || u.username;
+
+  el("acc-avatar").textContent = getUserInitial(u);
+  el("acc-full-name").textContent = displayName;
+
+  if (isStudent) {
+    el("acc-role-badge").textContent = "Student Portal";
+    el("acc-subline").textContent = `${u.student_id || u.username} · ${u.program_name || "DNSC Student"}`;
+  } else if (isStaff) {
+    const meta = MODULE_META[staffOffice] || MODULE_META.registrar;
+    el("acc-role-badge").textContent = meta.pill;
+    el("acc-subline").textContent = `${u.username} · Assigned strictly to ${OFFICE_NAMES[staffOffice] || staffOffice}`;
+  } else {
+    el("acc-role-badge").textContent = "Admin Console";
+    el("acc-subline").textContent = `${u.username} · Campus-wide integration & security administrator`;
+  }
+
+  const dl = el("acc-details-list");
+  dl.replaceChildren();
+  appendDetailRow(dl, isStudent ? "Student ID" : "Username", u.student_id || u.username);
+  appendDetailRow(dl, "Full Name", displayName);
+
+  if (isStudent) {
+    appendDetailRow(dl, "Academic Program", u.program_name ? `${u.program_code} — ${u.program_name}` : "—");
+    appendDetailRow(dl, "Year Level", u.year_level ? `Year ${u.year_level}` : "—");
+    appendDetailRow(dl, "Institutional Email", u.email || "—");
+    appendDetailRow(dl, "Enrollment Status", u.registrar_status || "ENROLLED");
+  } else if (isStaff) {
+    appendDetailRow(dl, "Account Role", "Office Staff");
+    appendDetailRow(dl, "Assigned Module", OFFICE_NAMES[staffOffice] || staffOffice);
+    appendDetailRow(dl, "Access Isolation", `Restricted to ${OFFICE_NAMES[staffOffice] || staffOffice} records`);
+  } else {
+    appendDetailRow(dl, "Account Role", "Hub Administrator");
+    appendDetailRow(dl, "Assigned Scope", "All 4 DNSC Offices & Audit Ledger");
+  }
+
+  el("current-pw-input").value = "";
+  el("new-pw-input").value = "";
+  el("confirm-pw-input").value = "";
+  el("account-pw-msg").classList.add("hidden");
+  updateThemeButtonLabel();
+}
+
+/* -------------------------------------------------------------------------- */
 /* Auth Lifecycle                                                             */
 /* -------------------------------------------------------------------------- */
 async function enterWorkspace() {
@@ -1199,7 +1295,7 @@ async function enterWorkspace() {
   el("portal-view").classList.remove("hidden");
 
   const displayName = user.full_name || user.username;
-  const initial = getInitials(displayName, "U");
+  const initial = getUserInitial(user);
   el("sidebar-avatar").textContent = initial;
   el("topbar-avatar-btn").textContent = initial;
   el("sidebar-user-name").textContent = displayName;
@@ -1287,26 +1383,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   el("theme-toggle-btn").addEventListener("click", toggleTheme);
   el("dismiss-status-btn").addEventListener("click", hideBanner);
 
-  el("open-login-btn").addEventListener("click", () => {
-    el("login-error-msg").classList.add("hidden");
-    el("login-dialog").showModal();
-  });
-  el("close-login-dialog").addEventListener("click", () => el("login-dialog").close());
+  function bindPasswordToggle(inputId, btnId) {
+    el(btnId).addEventListener("click", () => {
+      const pw = el(inputId);
+      const btn = el(btnId);
+      const showing = pw.type === "text";
+      pw.type = showing ? "password" : "text";
+      btn.setAttribute("aria-pressed", String(!showing));
+      btn.textContent = showing ? "Show" : "Hide";
+    });
+  }
 
-  el("toggle-password-btn").addEventListener("click", () => {
-    const pw = el("login-password");
-    const btn = el("toggle-password-btn");
-    const showing = pw.type === "text";
-    pw.type = showing ? "password" : "text";
-    btn.setAttribute("aria-pressed", String(!showing));
-    btn.textContent = showing ? "Show" : "Hide";
-  });
+  bindPasswordToggle("login-password", "toggle-password-btn");
+  bindPasswordToggle("current-pw-input", "toggle-curr-pw-btn");
+  bindPasswordToggle("new-pw-input", "toggle-new-pw-btn");
 
   async function completeAuthSession(data) {
     state.token = data.access_token;
     localStorage.setItem("hub_token", state.token);
     el("login-password").value = "";
-    el("login-dialog").close();
+    el("login-error-msg").classList.add("hidden");
     await enterWorkspace();
   }
 
@@ -1665,29 +1761,46 @@ document.addEventListener("DOMContentLoaded", async () => {
     downloadAuthenticatedFile(`/api/reports/export?format=xml&masked=${masked}`, "dnsc_registrar_clearance.xml");
   });
 
-  function openPasswordDialog() {
-    el("current-pw-input").value = "";
-    el("new-pw-input").value = "";
-    el("password-dialog").showModal();
+  el("sidebar-account-btn").addEventListener("click", () => switchView("view-account"));
+  el("topbar-avatar-btn").addEventListener("click", () => switchView("view-account"));
+  el("acc-signout-btn").addEventListener("click", signOut);
+
+  for (const tBtn of document.querySelectorAll("[data-theme-choice]")) {
+    tBtn.addEventListener("click", () => applyThemeChoice(tBtn.dataset.themeChoice));
   }
-  el("sidebar-account-btn").addEventListener("click", openPasswordDialog);
-  el("topbar-avatar-btn").addEventListener("click", openPasswordDialog);
-  el("close-password-dialog").addEventListener("click", () => el("password-dialog").close());
-  el("cancel-password-dialog").addEventListener("click", () => el("password-dialog").close());
+
   el("password-modal-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const msgBox = el("account-pw-msg");
+    const newPw = el("new-pw-input").value;
+    const confPw = el("confirm-pw-input").value;
+
+    if (newPw !== confPw) {
+      msgBox.textContent = "New password and confirmation do not match.";
+      msgBox.style.color = "var(--hold)";
+      msgBox.classList.remove("hidden");
+      return;
+    }
+
     try {
       await apiFetch("/api/auth/change-password", {
         method: "POST",
         body: JSON.stringify({
           current_password: el("current-pw-input").value,
-          new_password: el("new-pw-input").value,
+          new_password: newPw,
         }),
       });
-      el("password-dialog").close();
+      el("current-pw-input").value = "";
+      el("new-pw-input").value = "";
+      el("confirm-pw-input").value = "";
+      msgBox.textContent = "Password updated and recorded in the audit ledger.";
+      msgBox.style.color = "var(--ok)";
+      msgBox.classList.remove("hidden");
       showBanner("Password updated.");
     } catch (err) {
-      showBanner(err.message, true);
+      msgBox.textContent = err.message;
+      msgBox.style.color = "var(--hold)";
+      msgBox.classList.remove("hidden");
     }
   });
 
