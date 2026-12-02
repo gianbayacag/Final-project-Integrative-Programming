@@ -83,6 +83,35 @@ def get_student_clearance_summary(conn: sqlite3.Connection, student_id: str) -> 
     }
 
 
+def redact_student_for_office(summary: dict[str, Any], staff_office: str) -> dict[str, Any]:
+    """Restrict a student clearance record strictly to a staff member's assigned office module."""
+    clean_office = validate_office(staff_office)
+    scoped_offices = [o for o in summary["offices"] if o["office"] == clean_office]
+    scoped_status = scoped_offices[0]["status"] if scoped_offices else "HOLD"
+    scoped_holds = [
+        f"{clean_office}: {o['reason']}" for o in scoped_offices if o["status"] != "CLEARED"
+    ]
+    return {
+        "student_id": summary["student_id"],
+        "full_name": summary["full_name"],
+        "last_name": summary["last_name"],
+        "first_name": summary["first_name"],
+        "middle_initial": summary["middle_initial"],
+        "program_code": summary["program_code"],
+        "program_name": summary["program_name"],
+        "year_level": summary["year_level"],
+        "email": summary["email"],
+        "registrar_status": summary["registrar_status"],
+        "office_scope": clean_office,
+        "overall_status": scoped_status,
+        "hold_reasons": scoped_holds,
+        "offices": scoped_offices,
+        "student_affairs_detail": (
+            summary["student_affairs_detail"] if clean_office == "student_affairs" else None
+        ),
+    }
+
+
 def list_all_clearances(
     conn: sqlite3.Connection,
     office_filter: Optional[str] = None,

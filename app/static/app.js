@@ -37,10 +37,50 @@ const STUDENT_VIEWS = new Set([
 const STAFF_VIEWS = new Set([
   "view-analytics",
   "view-roster",
+  "view-office-tool",
   "view-verify",
   "view-public",
   "view-admin",
 ]);
+
+const MODULE_META = {
+  registrar: {
+    moduleTitle: "Office of the Registrar Module",
+    pill: "Registrar Module",
+    analyticsNav: "Registrar Overview",
+    rosterNav: "Enrollment & LOA",
+    toolNav: "Masterlist & Exports",
+    mobileTool: "Exports",
+    rosterHeading: "Registrar Enrollment & LOA Roster",
+  },
+  library: {
+    moduleTitle: "Main Library Module",
+    pill: "Library Module",
+    analyticsNav: "Library Overview",
+    rosterNav: "Borrower Queue",
+    toolNav: "Library XML Import",
+    mobileTool: "XML Import",
+    rosterHeading: "Main Library Borrower Queue",
+  },
+  accounting: {
+    moduleTitle: "Accounting & Cashier Module",
+    pill: "Accounting Module",
+    analyticsNav: "Accounting Overview",
+    rosterNav: "Balance Queue",
+    toolNav: "Accounting CSV Import",
+    mobileTool: "CSV Import",
+    rosterHeading: "Accounting & Cashier Balance Queue",
+  },
+  student_affairs: {
+    moduleTitle: "Student Affairs (OSA) Module",
+    pill: "OSA Module",
+    analyticsNav: "OSA Overview",
+    rosterNav: "OSA Queue",
+    toolNav: "Equipment & Org Form",
+    mobileTool: "OSA Form",
+    rosterHeading: "Student Affairs (OSA) Clearance Queue",
+  },
+};
 
 const el = (id) => document.getElementById(id);
 
@@ -205,16 +245,21 @@ function renderBarList(containerId, items) {
 async function switchView(viewId) {
   stopCameraScanner();
   const role = state.user?.role;
+  const office = state.user?.office || "";
 
   if (role === "student") {
     if (!STUDENT_VIEWS.has(viewId)) viewId = "view-student-dashboard";
   } else {
     if (!STAFF_VIEWS.has(viewId)) viewId = "view-analytics";
     if (role !== "admin" && viewId === "view-admin") viewId = "view-analytics";
+    if (role !== "staff" && viewId === "view-office-tool") viewId = "view-analytics";
+    if (role === "staff" && office !== "registrar" && viewId === "view-public") {
+      viewId = "view-analytics";
+    }
   }
 
   for (const id of [...STUDENT_VIEWS, ...STAFF_VIEWS]) {
-    el(id).classList.toggle("hidden", id !== viewId);
+    el(id)?.classList.toggle("hidden", id !== viewId);
   }
   for (const btn of document.querySelectorAll("[data-view]")) {
     if (btn.dataset.view === viewId) {
@@ -232,6 +277,7 @@ async function switchView(viewId) {
   } else {
     if (viewId === "view-analytics") await loadAnalyticsView();
     else if (viewId === "view-roster") await loadStaffRoster();
+    else if (viewId === "view-office-tool") await loadOfficeToolView();
     else if (viewId === "view-public") await loadPublicBulletin();
     else if (viewId === "view-admin") await loadAdminCenter();
   }
@@ -429,25 +475,72 @@ function renderStudentAnnouncements(data) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 2. Staff & Admin Analytics Dashboard                                       */
+/* 2. Office-Scoped Module Overview & Admin Analytics                         */
 /* -------------------------------------------------------------------------- */
 async function loadAnalyticsView() {
   const data = await apiFetch("/api/analytics/overview");
+  const isAdmin = state.user?.role === "admin";
+  const scopeOffice = data.scope_office || (isAdmin ? "all" : state.user?.office || "registrar");
+  const ob = data.obligation_metrics || {};
+
+  if (isAdmin) {
+    el("analytics-heading").textContent = "Campus Clearance Analytics";
+    el("analytics-subtitle").textContent = "Cross-office completion rates, bottlenecks, and audit integrity.";
+    el("kpi-rate-label").textContent = "Campus Completion Rate";
+    el("kpi-hold-label").textContent = "Students on Hold";
+    el("donut-card-title").textContent = "Overall Status Split";
+    el("donut-card-sub").textContent = "All four offices cleared vs. pending";
+    el("office-bars-title").textContent = "Clearance Rate by Office";
+    el("office-bars-sub").textContent = "Completion across all four DNSC offices";
+    el("activity-card-title").textContent = "Recent Campus Clearance Activity";
+  } else {
+    const modName = OFFICE_NAMES[scopeOffice] || scopeOffice;
+    el("analytics-heading").textContent = `${modName} — Overview`;
+    el("analytics-subtitle").textContent =
+      `Scoped strictly to ${modName} records and clearance activity.`;
+    el("kpi-rate-label").textContent = `${modName} Clearance Rate`;
+    el("kpi-hold-label").textContent = `${modName} Holds`;
+    el("donut-card-title").textContent = `${modName} Split`;
+    el("donut-card-sub").textContent = `Students cleared vs. on hold in ${modName}`;
+    el("office-bars-title").textContent = `${modName} Completion`;
+    el("office-bars-sub").textContent = `Isolated module performance`;
+    el("activity-card-title").textContent = `Recent ${modName} Activity`;
+  }
 
   el("kpi-rate").textContent = `${data.clearance_rate_pct}%`;
   el("kpi-rate-foot").textContent = `${data.overall_cleared} of ${data.total_students} students cleared`;
   el("kpi-hold").textContent = String(data.overall_hold);
-  el("kpi-hold-foot").textContent = `${data.loa_count} LOA · ${data.slips_issued} active slip(s)`;
+  el("kpi-hold-foot").textContent =
+    isAdmin || scopeOffice === "registrar"
+      ? `${data.loa_count} LOA · ${data.slips_issued} active slip(s)`
+      : `${data.total_students - data.overall_cleared} student(s) awaiting ${OFFICE_NAMES[scopeOffice] || "office"} clearance`;
 
-  const ob = data.obligation_metrics;
-  el("kpi-third-label").textContent = "Outstanding Balances";
-  el("kpi-third-val").textContent = formatPhp(ob.unpaid_tuition_php);
-  el("kpi-third-foot").textContent =
-    `Library: ${ob.unreturned_books_count} book(s), ${formatPhp(ob.unpaid_library_fines_php)}`;
+  if (isAdmin) {
+    el("kpi-third-label").textContent = "Outstanding Tuition";
+    el("kpi-third-val").textContent = formatPhp(ob.unpaid_tuition_php || 0);
+    el("kpi-third-foot").textContent =
+      `Library: ${ob.unreturned_books_count || 0} book(s), ${formatPhp(ob.unpaid_library_fines_php || 0)}`;
+  } else if (scopeOffice === "library") {
+    el("kpi-third-label").textContent = "Unreturned Books & Fines";
+    el("kpi-third-val").textContent = `${ob.unreturned_books_count || 0} Book(s)`;
+    el("kpi-third-foot").textContent = `Unpaid library fines: ${formatPhp(ob.unpaid_library_fines_php || 0)}`;
+  } else if (scopeOffice === "accounting") {
+    el("kpi-third-label").textContent = "Outstanding Balances";
+    el("kpi-third-val").textContent = formatPhp(ob.unpaid_tuition_php || 0);
+    el("kpi-third-foot").textContent = "Total unpaid tuition & fees on hold";
+  } else if (scopeOffice === "student_affairs") {
+    el("kpi-third-label").textContent = "Unreturned Equipment";
+    el("kpi-third-val").textContent = `${ob.unreturned_osa_equipment_count || 0} Item(s)`;
+    el("kpi-third-foot").textContent = "Pending return to Student Affairs";
+  } else {
+    el("kpi-third-label").textContent = "LOA / Enrollment Holds";
+    el("kpi-third-val").textContent = `${ob.loa_students_count ?? data.loa_count ?? 0} LOA`;
+    el("kpi-third-foot").textContent = `${data.slips_issued} active QR slip(s) campus-wide`;
+  }
 
   el("kpi-audit-val").textContent = data.audit_chain_valid ? "VALID" : "ALERT";
   el("kpi-audit-val").style.color = data.audit_chain_valid ? "var(--ok)" : "var(--hold)";
-  el("kpi-audit-foot").textContent = `${data.audit_entries_count} verified audit events`;
+  el("kpi-audit-foot").textContent = `${data.audit_entries_count} hash-chained ledger blocks`;
 
   setDonutArc("dash-donut-arc", "dash-donut-pct", data.clearance_rate_pct, 45);
   const legend = el("dash-donut-legend");
@@ -483,29 +576,38 @@ async function loadAnalyticsView() {
   const pipe = el("dash-pipeline-summary");
   pipe.replaceChildren();
   const dp = data.data_pipeline;
-  const b1 = makeBadge("CLEARED");
-  b1.textContent = `Verified Imports: ${dp.manifests_accepted}`;
-  const b2 = document.createElement("span");
-  b2.className = "badge badge-warn";
-  b2.textContent = `Blocked Invalid Rows: ${dp.rejected_rows_total}`;
-  pipe.append(b1, b2);
+  if (isAdmin || scopeOffice === "library" || scopeOffice === "accounting") {
+    const b1 = makeBadge("CLEARED");
+    b1.textContent = `Verified Imports: ${dp.manifests_accepted}`;
+    const b2 = document.createElement("span");
+    b2.className = "badge badge-warn";
+    b2.textContent = `Blocked Invalid Rows: ${dp.rejected_rows_total}`;
+    pipe.append(b1, b2);
+  }
 
   const actList = el("dash-activity-list");
   actList.replaceChildren();
-  for (const act of data.recent_activity) {
-    const li = document.createElement("li");
-    li.className = "activity-item";
-    const left = document.createElement("div");
-    const strong = document.createElement("strong");
-    strong.textContent = act.action;
-    const detail = document.createElement("span");
-    detail.textContent = ` · ${act.actor_username}${act.target_student_id ? ` → ${act.target_student_id}` : ""} — ${act.details}`;
-    left.append(strong, detail);
-    const ts = document.createElement("span");
-    ts.className = "field-hint";
-    ts.textContent = (act.created_at || "").replace("T", " ").slice(0, 19);
-    li.append(left, ts);
-    actList.appendChild(li);
+  if (!data.recent_activity.length) {
+    const empty = document.createElement("li");
+    empty.className = "field-hint";
+    empty.textContent = "No recent activity recorded for this office module yet.";
+    actList.appendChild(empty);
+  } else {
+    for (const act of data.recent_activity) {
+      const li = document.createElement("li");
+      li.className = "activity-item";
+      const left = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = act.action;
+      const detail = document.createElement("span");
+      detail.textContent = ` · ${act.actor_username}${act.target_student_id ? ` → ${act.target_student_id}` : ""} — ${act.details}`;
+      left.append(strong, detail);
+      const ts = document.createElement("span");
+      ts.className = "field-hint";
+      ts.textContent = (act.created_at || "").replace("T", " ").slice(0, 19);
+      li.append(left, ts);
+      actList.appendChild(li);
+    }
   }
 }
 
@@ -520,7 +622,8 @@ function updateBulkToolbar() {
 
 function getFilteredRoster() {
   const q = el("roster-search").value.trim().toLowerCase();
-  const officeFilter = el("filter-office").value;
+  const isAdmin = state.user?.role === "admin";
+  const officeFilter = isAdmin ? el("filter-office").value : "";
   const progFilter = el("filter-program").value;
 
   return state.rosterCache.filter((st) => {
@@ -558,7 +661,14 @@ function renderRosterRows() {
 
   const tbody = el("staff-students-body");
   tbody.replaceChildren();
-  const isOsa = state.user?.role === "admin" || state.user?.office === "student_affairs";
+  const isAdmin = state.user?.role === "admin";
+  const staffOffice = state.user?.office || "";
+  const isOsa = isAdmin || (state.user?.role === "staff" && staffOffice === "student_affairs");
+
+  el("roster-status-th").textContent = isAdmin
+    ? "Overall"
+    : `${OFFICE_NAMES[staffOffice] || "Office"} Status`;
+  el("roster-detail-th").textContent = isAdmin ? "Offices" : "Module Remarks";
 
   for (const st of filtered) {
     const tr = document.createElement("tr");
@@ -592,23 +702,32 @@ function renderRosterRows() {
     tr.appendChild(makeCell(`${st.program_code} · Y${st.year_level}`, "Program"));
 
     const ovTd = document.createElement("td");
-    ovTd.setAttribute("data-label", "Overall");
+    ovTd.setAttribute("data-label", isAdmin ? "Overall" : "Status");
     ovTd.appendChild(makeBadge(st.overall_status));
     tr.appendChild(ovTd);
 
-    const pillsTd = document.createElement("td");
-    pillsTd.setAttribute("data-label", "Offices");
-    const pillRow = document.createElement("div");
-    pillRow.className = "mini-pills";
-    for (const o of st.offices) {
-      const mp = document.createElement("span");
-      mp.className = `mini-pill ${o.status === "CLEARED" ? "ok" : "hold"}`;
-      mp.title = `${OFFICE_NAMES[o.office]}: ${o.status} — ${o.reason}`;
-      mp.textContent = `${OFFICE_SHORT[o.office]} ${o.status === "CLEARED" ? "✓" : "!"}`;
-      pillRow.appendChild(mp);
+    const detailTd = document.createElement("td");
+    if (isAdmin) {
+      detailTd.setAttribute("data-label", "Offices");
+      const pillRow = document.createElement("div");
+      pillRow.className = "mini-pills";
+      for (const o of st.offices) {
+        const mp = document.createElement("span");
+        mp.className = `mini-pill ${o.status === "CLEARED" ? "ok" : "hold"}`;
+        mp.title = `${OFFICE_NAMES[o.office]}: ${o.status} — ${o.reason}`;
+        mp.textContent = `${OFFICE_SHORT[o.office]} ${o.status === "CLEARED" ? "✓" : "!"}`;
+        pillRow.appendChild(mp);
+      }
+      detailTd.appendChild(pillRow);
+    } else {
+      detailTd.setAttribute("data-label", "Remarks");
+      const ownOff = st.offices[0];
+      const rsn = document.createElement("span");
+      rsn.className = "field-hint";
+      rsn.textContent = ownOff?.reason || "—";
+      detailTd.appendChild(rsn);
     }
-    pillsTd.appendChild(pillRow);
-    tr.appendChild(pillsTd);
+    tr.appendChild(detailTd);
 
     const actTd = document.createElement("td");
     actTd.setAttribute("data-label", "Action");
@@ -617,7 +736,7 @@ function renderRosterRows() {
     const inspectBtn = document.createElement("button");
     inspectBtn.type = "button";
     inspectBtn.className = "secondary small";
-    inspectBtn.textContent = "Inspect";
+    inspectBtn.textContent = isAdmin ? "Inspect" : "Manage";
     inspectBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       openStudentDrawer(st);
@@ -648,12 +767,14 @@ async function loadStaffRoster() {
   const isStaff = state.user?.role === "staff";
   const staffOffice = state.user?.office || "";
   if (isStaff && staffOffice) {
-    el("filter-office").value = staffOffice;
+    const meta = MODULE_META[staffOffice];
+    el("roster-heading").textContent = meta?.rosterHeading || "Office Clearance Queue";
     el("roster-scope-note").textContent =
-      `Assigned Office: ${OFFICE_NAMES[staffOffice] || staffOffice} — you can hold or sign off only for your own office.`;
+      `Strict ${OFFICE_NAMES[staffOffice] || staffOffice} Module — other offices' balances and remarks are hidden.`;
   } else {
+    el("roster-heading").textContent = "Campus Student Clearance Roster";
     el("roster-scope-note").textContent =
-      "Administrator view — click any student row to inspect or update clearance.";
+      "Administrator view — click any student row to inspect or update clearance across offices.";
   }
 
   const data = await apiFetch("/api/staff/students");
@@ -662,6 +783,123 @@ async function loadStaffRoster() {
   el("select-all-chk").checked = false;
   updateBulkToolbar();
   renderRosterRows();
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3B. Dedicated Per-Office Module Workspace                                  */
+/* -------------------------------------------------------------------------- */
+async function loadStaffRejectLog() {
+  const rejects = await apiFetch("/api/admin/reject-log");
+  const manifestBody = el("staff-manifest-body");
+  manifestBody.replaceChildren();
+  if (!rejects.manifests.length) {
+    const tr = document.createElement("tr");
+    tr.appendChild(makeCell("No export manifests recorded yet.", "Info"));
+    tr.firstChild.colSpan = 3;
+    manifestBody.appendChild(tr);
+  } else {
+    for (const mf of rejects.manifests) {
+      const tr = document.createElement("tr");
+      tr.appendChild(makeCell(mf.file_name, "File"));
+      const stTd = document.createElement("td");
+      stTd.setAttribute("data-label", "Status");
+      stTd.appendChild(makeBadge(mf.status));
+      tr.appendChild(stTd);
+      tr.appendChild(makeCell(mf.reason, "Outcome"));
+      manifestBody.appendChild(tr);
+    }
+  }
+
+  const rejectBody = el("staff-reject-body");
+  rejectBody.replaceChildren();
+  if (!rejects.rejects.length) {
+    const tr = document.createElement("tr");
+    tr.appendChild(makeCell("No rejected rows for this office.", "Info"));
+    tr.firstChild.colSpan = 2;
+    rejectBody.appendChild(tr);
+  } else {
+    for (const rj of rejects.rejects) {
+      const tr = document.createElement("tr");
+      tr.appendChild(makeCell(`${rj.file_name} (${rj.row_ref})`, "File & Row"));
+      tr.appendChild(makeCell(rj.reason, "Reason"));
+      rejectBody.appendChild(tr);
+    }
+  }
+}
+
+async function loadOsaWorkspaceTable() {
+  const data = await apiFetch("/api/staff/students");
+  state.rosterCache = data.students;
+  const tbody = el("osa-records-body");
+  tbody.replaceChildren();
+  for (const st of data.students) {
+    const tr = document.createElement("tr");
+    tr.appendChild(makeCell(`${st.full_name} (${st.student_id})`, "Student"));
+    const stTd = document.createElement("td");
+    stTd.setAttribute("data-label", "OSA Status");
+    stTd.appendChild(makeBadge(st.overall_status));
+    tr.appendChild(stTd);
+
+    const det = st.student_affairs_detail;
+    tr.appendChild(makeCell(det?.org_memberships || "—", "Organizations"));
+    tr.appendChild(makeCell(String(det?.unreturned_equipment ?? 0), "Unreturned Items"));
+
+    const actTd = document.createElement("td");
+    actTd.setAttribute("data-label", "Action");
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "secondary small";
+    editBtn.textContent = "Edit";
+    editBtn.addEventListener("click", () => {
+      el("osa-inline-student").value = st.student_id;
+      el("osa-inline-orgs").value = det?.org_memberships || "";
+      el("osa-inline-equip").value = det?.unreturned_equipment ?? 0;
+      el("osa-inline-notes").value = det?.notes || "";
+      el("osa-inline-student").focus();
+    });
+    actTd.appendChild(editBtn);
+    tr.appendChild(actTd);
+    tbody.appendChild(tr);
+  }
+}
+
+async function loadOfficeToolView() {
+  const staffOffice = state.user?.office || "";
+  const isLib = staffOffice === "library";
+  const isAcct = staffOffice === "accounting";
+  const isOsa = staffOffice === "student_affairs";
+  const isReg = staffOffice === "registrar";
+
+  el("tool-panel-import").classList.toggle("hidden", !(isLib || isAcct));
+  el("tool-panel-osa").classList.toggle("hidden", !isOsa);
+  el("tool-panel-registrar").classList.toggle("hidden", !isReg);
+
+  if (isLib) {
+    el("office-tool-heading").textContent = "Main Library — Signed XML Import";
+    el("office-tool-subtitle").textContent =
+      "Import nightly Library borrower & fine exports (.xml + HMAC manifest). Accounting .csv files are blocked.";
+    el("staff-upload-title").textContent = "Upload Library Borrower XML";
+    el("staff-upload-file-label").textContent = "Library Export File (.xml) *";
+    el("staff-upload-data-file").accept = ".xml";
+    await loadStaffRejectLog();
+  } else if (isAcct) {
+    el("office-tool-heading").textContent = "Accounting & Cashier — Signed CSV Import";
+    el("office-tool-subtitle").textContent =
+      "Import daily student tuition & fee balance spreadsheets (.csv + HMAC manifest). Library .xml files are blocked.";
+    el("staff-upload-title").textContent = "Upload Accounting Balance CSV";
+    el("staff-upload-file-label").textContent = "Accounting Export File (.csv) *";
+    el("staff-upload-data-file").accept = ".csv";
+    await loadStaffRejectLog();
+  } else if (isOsa) {
+    el("office-tool-heading").textContent = "Student Affairs (OSA) — Equipment & Organizations";
+    el("office-tool-subtitle").textContent =
+      "Exclusive OSA form for organization memberships and borrowed campus equipment.";
+    await loadOsaWorkspaceTable();
+  } else if (isReg) {
+    el("office-tool-heading").textContent = "Registrar — Masterlist Sync & Official Exports";
+    el("office-tool-subtitle").textContent =
+      "Synchronize the official student masterlist and export institutional clearance reports (CSV, JSON, XML).";
+  }
 }
 
 function openStudentDrawer(st) {
@@ -950,9 +1188,12 @@ async function enterWorkspace() {
   state.studentData = null;
 
   const isStudent = user.role === "student";
-  const isStaffOrAdmin = user.role === "staff" || user.role === "admin";
+  const isStaff = user.role === "staff";
   const isAdmin = user.role === "admin";
-  const isOsa = isAdmin || (user.role === "staff" && user.office === "student_affairs");
+  const isStaffOrAdmin = isStaff || isAdmin;
+  const staffOffice = user.office || "";
+  const isOsa = isAdmin || (isStaff && staffOffice === "student_affairs");
+  const canExportOrBulletin = isAdmin || (isStaff && staffOffice === "registrar");
 
   el("auth-view").classList.add("hidden");
   el("portal-view").classList.remove("hidden");
@@ -963,14 +1204,44 @@ async function enterWorkspace() {
   el("topbar-avatar-btn").textContent = initial;
   el("sidebar-user-name").textContent = displayName;
   el("sidebar-user-role").textContent =
-    isStudent ? "Student" : (user.office ? `${OFFICE_NAMES[user.office] || user.office} Staff` : "Administrator");
+    isStudent ? "Student" : (staffOffice && isStaff ? `${OFFICE_NAMES[staffOffice] || staffOffice} Staff` : "Administrator");
+
+  if (isStudent) {
+    el("sidebar-brand-sub").textContent = "e-Clearance Hub";
+    el("sidebar-module-pill").textContent = "Student Portal";
+    el("topbar-app-name").textContent = "DNSC e-Clearance Hub";
+  } else if (isStaff) {
+    const meta = MODULE_META[staffOffice] || MODULE_META.registrar;
+    el("sidebar-brand-sub").textContent = OFFICE_NAMES[staffOffice] || "Office Module";
+    el("sidebar-module-pill").textContent = meta.pill;
+    el("topbar-app-name").textContent = `DNSC e-Clearance Hub · ${meta.moduleTitle}`;
+    el("nav-analytics-label").textContent = meta.analyticsNav;
+    el("nav-roster-label").textContent = meta.rosterNav;
+    el("nav-office-tool-label").textContent = meta.toolNav;
+    el("mobile-office-tool-label").textContent = meta.mobileTool;
+  } else {
+    el("sidebar-brand-sub").textContent = "Administration";
+    el("sidebar-module-pill").textContent = "Admin Console";
+    el("topbar-app-name").textContent = "DNSC e-Clearance Hub · Administration";
+    el("nav-analytics-label").textContent = "Campus Analytics";
+    el("nav-roster-label").textContent = "Student Roster";
+  }
 
   el("student-menu").classList.toggle("hidden", !isStudent);
   el("staff-menu").classList.toggle("hidden", !isStaffOrAdmin);
   el("mobile-student-nav").classList.toggle("hidden", !isStudent);
   el("mobile-staff-nav").classList.toggle("hidden", !isStaffOrAdmin);
   el("bell-notice-btn").classList.toggle("hidden", !isStudent);
+
+  // Strict module navigation & control visibility
+  el("nav-office-tool").classList.toggle("hidden", !isStaff);
+  el("mobile-nav-office-tool").classList.toggle("hidden", !isStaff);
+  el("nav-public").classList.toggle("hidden", !canExportOrBulletin);
+  el("mobile-nav-public").classList.toggle("hidden", !canExportOrBulletin);
   el("nav-admin").classList.toggle("hidden", !isAdmin);
+  el("admin-hold-dl-group").classList.toggle("hidden", !isAdmin);
+  el("office-filter-group").classList.toggle("hidden", !isAdmin);
+  el("registrar-export-group").classList.toggle("hidden", !canExportOrBulletin);
   el("open-osa-modal-btn").classList.toggle("hidden", !isOsa);
 
   if (isStudent) {
@@ -1325,6 +1596,74 @@ document.addEventListener("DOMContentLoaded", async () => {
     downloadAuthenticatedFile("/api/admin/hold-summary?download=json", "daily_hold_summary.json")
   );
   el("refresh-audit-btn").addEventListener("click", loadAdminCenter);
+
+  // Dedicated per-office module workspace wiring
+  el("staff-upload-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const formData = new FormData();
+    formData.append("data_file", el("staff-upload-data-file").files[0]);
+    formData.append("manifest_file", el("staff-upload-manifest-file").files[0]);
+    const info = el("staff-upload-result");
+    try {
+      const res = await apiFetch("/api/admin/upload-import", { method: "POST", body: formData });
+      if (res.processed.length > 0) {
+        const p = res.processed[0];
+        info.textContent = `Imported ${p.file}: ${p.accepted} accepted, ${p.rejected} rejected.`;
+        showBanner(`Imported ${p.file} into ${OFFICE_NAMES[state.user?.office] || "module"}.`);
+      } else if (res.rejected_files.length > 0) {
+        const r = res.rejected_files[0];
+        info.textContent = `Rejected ${r.file}: ${r.reason}`;
+        showBanner(`Rejected ${r.file}: ${r.reason}`, true);
+      }
+      await loadStaffRejectLog();
+    } catch (err) {
+      info.textContent = err.message;
+      showBanner(err.message, true);
+    }
+  });
+
+  el("refresh-staff-rejects-btn").addEventListener("click", loadStaffRejectLog);
+
+  el("osa-inline-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const sid = el("osa-inline-student").value.trim();
+    try {
+      await apiFetch(`/api/staff/student-affairs/${encodeURIComponent(sid)}`, {
+        method: "POST",
+        body: JSON.stringify({
+          org_memberships: el("osa-inline-orgs").value.trim(),
+          unreturned_equipment: Number(el("osa-inline-equip").value),
+          notes: el("osa-inline-notes").value.trim(),
+        }),
+      });
+      showBanner(`Saved Student Affairs record for ${sid}.`);
+      await loadOsaWorkspaceTable();
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  el("reg-tool-sync-btn").addEventListener("click", async () => {
+    try {
+      const res = await apiFetch("/api/admin/sync-registrar", { method: "POST" });
+      showBanner(`Registrar masterlist synced (${res.source}): ${res.sync.synced} students.`);
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  });
+
+  el("reg-exp-csv").addEventListener("click", () => {
+    const masked = el("reg-exp-masked").checked;
+    downloadAuthenticatedFile(`/api/reports/export?format=csv&masked=${masked}`, "dnsc_registrar_clearance.csv");
+  });
+  el("reg-exp-json").addEventListener("click", () => {
+    const masked = el("reg-exp-masked").checked;
+    downloadAuthenticatedFile(`/api/reports/export?format=json&masked=${masked}`, "dnsc_registrar_clearance.json");
+  });
+  el("reg-exp-xml").addEventListener("click", () => {
+    const masked = el("reg-exp-masked").checked;
+    downloadAuthenticatedFile(`/api/reports/export?format=xml&masked=${masked}`, "dnsc_registrar_clearance.xml");
+  });
 
   function openPasswordDialog() {
     el("current-pw-input").value = "";

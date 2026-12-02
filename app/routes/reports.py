@@ -17,6 +17,13 @@ def download_report(
     user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
 ):
+    staff_office = (user.get("office") or "").lower()
+    if user["role"] == "staff" and staff_office != "registrar":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Official Registrar report exports (CSV/JSON/XML) are restricted to Registrar staff and Administrators",
+        )
+
     try:
         content_type, body = export_report(conn, fmt=format, masked=masked)
     except ValidationError as exc:

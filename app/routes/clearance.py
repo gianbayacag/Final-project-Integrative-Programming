@@ -19,7 +19,7 @@ from app.security import (
     verify_clearance_slip_token,
     validate_student_id,
 )
-from app.services.clearance_service import get_student_clearance_summary
+from app.services.clearance_service import get_student_clearance_summary, redact_student_for_office
 
 router = APIRouter(prefix="/api/clearance", tags=["clearance"])
 
@@ -80,6 +80,10 @@ def my_clearance(
     if summary is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
 
+    if role == "staff":
+        staff_office = (user.get("office") or "").lower()
+        summary = redact_student_for_office(summary, staff_office)
+
     deadline = get_or_refresh_deadline(
         conn,
         api_url=settings.holidays_api_url,
@@ -102,6 +106,12 @@ def get_clearance_slip(
         if student_id and student_id != target_id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot issue slip for another student")
     else:
+        staff_office = (user.get("office") or "").lower()
+        if role == "staff" and staff_office != "registrar":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Issuing student clearance slips on behalf of students is restricted to Registrar and Admin",
+            )
         if not student_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="student_id is required")
         target_id = student_id
@@ -231,10 +241,31 @@ def verify_slip(
             details=f"Verified active cleared slip for {payload['student_id']}",
         )
 
+    staff_office = (user.get("office") or "").lower()
+    is_full_viewer = user["role"] == "admin" or staff_office == "registrar"
+    visible_offices = (
+        summary["offices"]
+        if is_full_viewer
+        else [o for o in summary["offices"] if o["office"] == staff_office]
+    )
+
+    visible_revoke_reason = revoke_reason
+    if is_revoked and not is_full_viewer:
+        own_holds = [
+            f"{o['office']}: {o['reason']}"
+            for o in visible_offices
+            if o["status"] != "CLEARED"
+        ]
+        visible_revoke_reason = (
+            "; ".join(own_holds)
+            if own_holds
+            else "Clearance slip revoked due to an active hold in another campus office"
+        )
+
     return {
         "valid": not is_revoked,
         "revoked": is_revoked,
-        "revoke_reason": revoke_reason,
+        "revoke_reason": visible_revoke_reason,
         "issued_status": payload["overall_status"],
         "current_status": summary["overall_status"],
         "deadline_date": payload["deadline_date"],
@@ -243,6 +274,6 @@ def verify_slip(
             "full_name": summary["full_name"],
             "program_code": summary["program_code"],
             "year_level": summary["year_level"],
-            "offices": summary["offices"],
+            "offices": visible_offices,
         },
     }

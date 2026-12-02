@@ -21,10 +21,17 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 @router.post("/sync-registrar")
 def sync_registrar(
-    user: dict = Depends(require_roles("admin")),
+    user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
+    staff_office = (user.get("office") or "").lower()
+    if user["role"] == "staff" and staff_office != "registrar":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registrar masterlist synchronization is restricted to Registrar staff and Administrators",
+        )
+
     students = None
     sync_source = "registrar_api"
 
@@ -89,11 +96,19 @@ def run_imports(
 async def upload_and_import(
     data_file: UploadFile = File(...),
     manifest_file: UploadFile = File(...),
-    user: dict = Depends(require_roles("admin")),
+    user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
     """Upload an XML/CSV export and its .manifest.json directly from the UI and run R14+R9 import."""
+    is_staff = user["role"] == "staff"
+    staff_office = (user.get("office") or "").lower()
+    if is_staff and staff_office not in ("library", "accounting"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Library (.xml), Accounting (.csv), or Administrators can upload export files",
+        )
+
     safe_data_name = Path(data_file.filename or "").name
     safe_manifest_name = Path(manifest_file.filename or "").name
     if not safe_data_name.lower().endswith((".xml", ".csv")):
@@ -109,12 +124,39 @@ async def upload_and_import(
     if len(data_bytes) > 2_000_000 or len(manifest_bytes) > 200_000:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 2 MB limit")
 
-    settings.drop_folder_path.mkdir(parents=True, exist_ok=True)
-    (settings.drop_folder_path / safe_data_name).write_bytes(data_bytes)
-    (settings.drop_folder_path / safe_manifest_name).write_bytes(manifest_bytes)
+    if is_staff:
+        if staff_office == "library" and not safe_data_name.lower().endswith(".xml"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Library staff module can only import signed Library .xml files",
+            )
+        if staff_office == "accounting" and not safe_data_name.lower().endswith(".csv"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Accounting staff module can only import signed Accounting .csv files",
+            )
+        try:
+            manifest_obj = json.loads(manifest_bytes.decode("utf-8"))
+        except Exception as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid manifest JSON") from exc
+        manifest_source = str(manifest_obj.get("source", "")).strip().lower()
+        if manifest_source and manifest_source != staff_office:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Staff assigned to '{staff_office}' cannot import '{manifest_source}' manifest files",
+            )
+
+    target_drop_dir = (
+        settings.drop_folder_path / f"module_{staff_office}"
+        if is_staff
+        else settings.drop_folder_path
+    )
+    target_drop_dir.mkdir(parents=True, exist_ok=True)
+    (target_drop_dir / safe_data_name).write_bytes(data_bytes)
+    (target_drop_dir / safe_manifest_name).write_bytes(manifest_bytes)
 
     result = process_drop_folder(
-        drop_dir=settings.drop_folder_path,
+        drop_dir=target_drop_dir,
         conn=conn,
         hmac_key=settings.import_hmac_key,
         log_dir=settings.log_dir,
@@ -146,11 +188,19 @@ def run_tamper_test(
 @router.get("/hold-summary")
 def get_hold_summary(
     download: str = Query(default=""),
-    _user: dict = Depends(require_roles("staff", "admin")),
+    user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
-    """Generate and return or download the daily 'students on HOLD' summary per office (R2)."""
+    """Generate and return or download the daily 'students on HOLD' summary (office-scoped for staff, full for admin)."""
+    is_staff = user["role"] == "staff"
+    staff_office = (user.get("office") or "").lower()
+    if is_staff and download in ("txt", "json"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Campus-wide HOLD summary file downloads are restricted to Administrators",
+        )
+
     res = generate_hold_summary(conn, settings.reports_dir, settings.log_dir)
     if download == "txt":
         body = Path(res["txt_path"]).read_text(encoding="utf-8")
@@ -166,13 +216,21 @@ def get_hold_summary(
             media_type="application/json; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{Path(res["json_path"]).name}"'},
         )
-    return json.loads(Path(res["json_path"]).read_text(encoding="utf-8"))
+
+    payload = json.loads(Path(res["json_path"]).read_text(encoding="utf-8"))
+    if is_staff:
+        return {
+            "generated_at": payload.get("generated_at", ""),
+            "office_scope": staff_office,
+            "counts": {staff_office: payload.get("counts", {}).get(staff_office, 0)},
+        }
+    return payload
 
 
 @router.get("/audit-log")
 def get_audit_log(
     limit: int = 100,
-    _user: dict = Depends(require_roles("staff", "admin")),
+    _user: dict = Depends(require_roles("admin")),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     safe_limit = max(1, min(limit, 500))
@@ -190,15 +248,34 @@ def get_audit_log(
 
 @router.get("/reject-log")
 def get_reject_log(
-    _user: dict = Depends(require_roles("staff", "admin")),
+    user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
 ):
-    rejects = conn.execute(
-        "SELECT * FROM reject_log ORDER BY id DESC LIMIT 200"
-    ).fetchall()
-    manifests = conn.execute(
-        "SELECT * FROM processed_manifests ORDER BY id DESC LIMIT 50"
-    ).fetchall()
+    is_staff = user["role"] == "staff"
+    staff_office = (user.get("office") or "").lower()
+    if is_staff and staff_office not in ("library", "accounting"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Import reject logs are restricted to Library, Accounting, and Administrators",
+        )
+
+    if is_staff:
+        rejects = conn.execute(
+            "SELECT * FROM reject_log WHERE source = ? ORDER BY id DESC LIMIT 200",
+            (staff_office,),
+        ).fetchall()
+        manifests = conn.execute(
+            "SELECT * FROM processed_manifests WHERE source = ? ORDER BY id DESC LIMIT 50",
+            (staff_office,),
+        ).fetchall()
+    else:
+        rejects = conn.execute(
+            "SELECT * FROM reject_log ORDER BY id DESC LIMIT 200"
+        ).fetchall()
+        manifests = conn.execute(
+            "SELECT * FROM processed_manifests ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+
     return {
         "reject_count": len(rejects),
         "rejects": [dict(r) for r in rejects],

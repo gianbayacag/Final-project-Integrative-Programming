@@ -1,4 +1,4 @@
-"""Campus clearance analytics endpoints for dashboards, charts, and pipeline health."""
+"""Campus and office-scoped clearance analytics endpoints for dashboards, charts, and pipeline health."""
 
 from decimal import Decimal, InvalidOperation
 import re
@@ -26,15 +26,22 @@ BOOKS_RE = re.compile(r"(\d+)\s+unreturned book")
 EQUIP_RE = re.compile(r"(\d+)\s+unreturned OSA equipment")
 
 
-def _compute_core_metrics(conn: sqlite3.Connection, settings: Settings) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _resolve_analytics_scope(user: dict) -> str:
+    if user.get("role") == "admin":
+        return "all"
+    off = (user.get("office") or "").lower()
+    return off if off in OFFICE_ORDER else "registrar"
+
+
+def _compute_core_metrics(
+    conn: sqlite3.Connection, settings: Settings, scope_office: str = "all"
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     summaries = list_all_clearances(conn)
     total = len(summaries)
-    cleared = sum(1 for s in summaries if s["overall_status"] == "CLEARED")
-    hold = total - cleared
-    rate_pct = round((cleared / total * 100.0), 1) if total > 0 else 0.0
 
+    target_offices = list(OFFICE_ORDER) if scope_office == "all" else [scope_office]
     office_counts: dict[str, dict[str, int]] = {
-        off: {"cleared": 0, "hold": 0} for off in OFFICE_ORDER
+        off: {"cleared": 0, "hold": 0} for off in target_offices
     }
     for st in summaries:
         for o in st["offices"]:
@@ -45,8 +52,16 @@ def _compute_core_metrics(conn: sqlite3.Connection, settings: Settings) -> tuple
                 else:
                     office_counts[off]["hold"] += 1
 
+    if scope_office == "all":
+        cleared = sum(1 for s in summaries if s["overall_status"] == "CLEARED")
+    else:
+        cleared = office_counts[scope_office]["cleared"]
+
+    hold = total - cleared
+    rate_pct = round((cleared / total * 100.0), 1) if total > 0 else 0.0
+
     office_summary = []
-    for off in OFFICE_ORDER:
+    for off in target_offices:
         c = office_counts[off]["cleared"]
         h = office_counts[off]["hold"]
         denom = c + h
@@ -69,6 +84,12 @@ def _compute_core_metrics(conn: sqlite3.Connection, settings: Settings) -> tuple
     chain = verify_audit_chain(conn)
 
     public_payload = {
+        "scope_office": scope_office,
+        "scope_label": (
+            "All DNSC Offices"
+            if scope_office == "all"
+            else OFFICE_LABELS.get(scope_office, scope_office.title())
+        ),
         "total_students": total,
         "overall_cleared": cleared,
         "overall_hold": hold,
@@ -83,32 +104,35 @@ def _compute_core_metrics(conn: sqlite3.Connection, settings: Settings) -> tuple
 
 @router.get("/public-stats")
 def get_public_stats(
-    _user: dict = Depends(require_roles("staff", "admin")),
+    user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
-    """Campus-wide clearance metrics restricted to authenticated Staff and Admin dashboards."""
-    _, payload = _compute_core_metrics(conn, settings)
+    """Clearance metrics scoped to the caller's office module (or campus-wide for Admin)."""
+    _, payload = _compute_core_metrics(conn, settings, scope_office=_resolve_analytics_scope(user))
     return payload
 
 
 @router.get("/overview")
 def get_analytics_overview(
-    _user: dict = Depends(require_roles("staff", "admin")),
+    user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
-    """Detailed institutional analytics for Staff and Admin dashboards."""
-    summaries, core = _compute_core_metrics(conn, settings)
+    """Detailed module analytics scoped strictly to the staff member's office (or campus-wide for Admin)."""
+    scope_office = _resolve_analytics_scope(user)
+    is_all = scope_office == "all"
+    summaries, core = _compute_core_metrics(conn, settings, scope_office=scope_office)
 
     loa_count = sum(1 for s in summaries if s["registrar_status"] != "ENROLLED")
 
-    # Group by academic program
     prog_buckets: dict[str, dict[str, Any]] = {}
-    year_buckets: dict[int, dict[str, int]] = {1: {"total": 0, "cleared": 0, "hold": 0},
-                                               2: {"total": 0, "cleared": 0, "hold": 0},
-                                               3: {"total": 0, "cleared": 0, "hold": 0},
-                                               4: {"total": 0, "cleared": 0, "hold": 0}}
+    year_buckets: dict[int, dict[str, int]] = {
+        1: {"total": 0, "cleared": 0, "hold": 0},
+        2: {"total": 0, "cleared": 0, "hold": 0},
+        3: {"total": 0, "cleared": 0, "hold": 0},
+        4: {"total": 0, "cleared": 0, "hold": 0},
+    }
 
     unpaid_tuition_total = Decimal("0.00")
     unpaid_library_fines_total = Decimal("0.00")
@@ -116,13 +140,19 @@ def get_analytics_overview(
     unreturned_osa_items_total = 0
 
     for st in summaries:
+        if is_all:
+            is_st_cleared = st["overall_status"] == "CLEARED"
+        else:
+            st_off = next((o for o in st["offices"] if o["office"] == scope_office), None)
+            is_st_cleared = bool(st_off and st_off["status"] == "CLEARED")
+
         pcode = st["program_code"]
         b = prog_buckets.setdefault(
             pcode,
             {"program_code": pcode, "program_name": st["program_name"], "total": 0, "cleared": 0, "hold": 0},
         )
         b["total"] += 1
-        if st["overall_status"] == "CLEARED":
+        if is_st_cleared:
             b["cleared"] += 1
         else:
             b["hold"] += 1
@@ -130,12 +160,14 @@ def get_analytics_overview(
         yl = int(st["year_level"])
         yb = year_buckets.setdefault(yl, {"total": 0, "cleared": 0, "hold": 0})
         yb["total"] += 1
-        if st["overall_status"] == "CLEARED":
+        if is_st_cleared:
             yb["cleared"] += 1
         else:
             yb["hold"] += 1
 
         for o in st["offices"]:
+            if not is_all and o["office"] != scope_office:
+                continue
             if o["status"] != "HOLD":
                 continue
             reason = o["reason"] or ""
@@ -187,23 +219,45 @@ def get_analytics_overview(
             }
         )
 
-    # Data pipeline & reject stats
-    reject_rows = conn.execute(
-        "SELECT source, COUNT(*) AS cnt FROM reject_log GROUP BY source"
-    ).fetchall()
-    rejected_by_source = {r["source"]: int(r["cnt"]) for r in reject_rows}
+    if is_all:
+        reject_rows = conn.execute(
+            "SELECT source, COUNT(*) AS cnt FROM reject_log GROUP BY source"
+        ).fetchall()
+        rejected_by_source = {r["source"]: int(r["cnt"]) for r in reject_rows}
 
-    manifest_rows = conn.execute(
-        "SELECT status, COUNT(*) AS cnt FROM processed_manifests GROUP BY status"
-    ).fetchall()
-    manifest_counts = {r["status"]: int(r["cnt"]) for r in manifest_rows}
+        manifest_rows = conn.execute(
+            "SELECT status, COUNT(*) AS cnt FROM processed_manifests GROUP BY status"
+        ).fetchall()
+        manifest_counts = {r["status"]: int(r["cnt"]) for r in manifest_rows}
 
-    slips_issued = int(conn.execute("SELECT COUNT(*) FROM issued_slips").fetchone()[0])
+        recent_audit = conn.execute(
+            "SELECT seq_no, actor_username, actor_role, action, target_student_id, office, details, created_at, entry_hash "
+            "FROM audit_log ORDER BY seq_no DESC LIMIT 10"
+        ).fetchall()
+    else:
+        if scope_office in ("library", "accounting"):
+            reject_rows = conn.execute(
+                "SELECT source, COUNT(*) AS cnt FROM reject_log WHERE source = ? GROUP BY source",
+                (scope_office,),
+            ).fetchall()
+            rejected_by_source = {r["source"]: int(r["cnt"]) for r in reject_rows}
 
-    recent_audit = conn.execute(
-        "SELECT seq_no, actor_username, actor_role, action, target_student_id, office, details, created_at, entry_hash "
-        "FROM audit_log ORDER BY seq_no DESC LIMIT 10"
-    ).fetchall()
+            manifest_rows = conn.execute(
+                "SELECT status, COUNT(*) AS cnt FROM processed_manifests WHERE source = ? GROUP BY status",
+                (scope_office,),
+            ).fetchall()
+            manifest_counts = {r["status"]: int(r["cnt"]) for r in manifest_rows}
+        else:
+            rejected_by_source = {}
+            manifest_counts = {}
+
+        recent_audit = conn.execute(
+            "SELECT seq_no, actor_username, actor_role, action, target_student_id, office, details, created_at, entry_hash "
+            "FROM audit_log WHERE office = ? OR actor_username = ? ORDER BY seq_no DESC LIMIT 10",
+            (scope_office, user.get("sub", "")),
+        ).fetchall()
+
+    slips_issued = int(conn.execute("SELECT COUNT(*) FROM issued_slips WHERE revoked = 0").fetchone()[0])
 
     recent_activity = [
         {
@@ -213,26 +267,36 @@ def get_analytics_overview(
         for r in recent_audit
     ]
 
+    obligation_metrics: dict[str, Any] = {}
+    if is_all or scope_office == "accounting":
+        obligation_metrics["unpaid_tuition_php"] = float(unpaid_tuition_total)
+    if is_all or scope_office == "library":
+        obligation_metrics["unpaid_library_fines_php"] = float(unpaid_library_fines_total)
+        obligation_metrics["unreturned_books_count"] = unreturned_books_total
+    if is_all or scope_office == "student_affairs":
+        obligation_metrics["unreturned_osa_equipment_count"] = unreturned_osa_items_total
+    if is_all or scope_office == "registrar":
+        obligation_metrics["loa_students_count"] = loa_count
+
     return {
         **core,
-        "loa_count": loa_count,
+        "loa_count": loa_count if (is_all or scope_office == "registrar") else 0,
         "slips_issued": slips_issued,
         "by_program": by_program,
         "by_year_level": by_year_level,
-        "obligation_metrics": {
-            "unpaid_tuition_php": float(unpaid_tuition_total),
-            "unpaid_library_fines_php": float(unpaid_library_fines_total),
-            "unreturned_books_count": unreturned_books_total,
-            "unreturned_osa_equipment_count": unreturned_osa_items_total,
-        },
+        "obligation_metrics": obligation_metrics,
         "data_pipeline": {
             "manifests_accepted": manifest_counts.get("ACCEPTED", 0),
             "manifests_rejected": manifest_counts.get("REJECTED", 0),
             "rejected_rows_total": sum(rejected_by_source.values()),
-            "rejected_by_source": {
-                "library": rejected_by_source.get("library", 0),
-                "accounting": rejected_by_source.get("accounting", 0),
-            },
+            "rejected_by_source": (
+                {
+                    "library": rejected_by_source.get("library", 0),
+                    "accounting": rejected_by_source.get("accounting", 0),
+                }
+                if is_all
+                else rejected_by_source
+            ),
         },
         "recent_activity": recent_activity,
     }

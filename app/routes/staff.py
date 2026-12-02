@@ -9,6 +9,7 @@ from app.deps import get_db, require_roles
 from app.security import ValidationError, validate_office
 from app.services.clearance_service import (
     list_all_clearances,
+    redact_student_for_office,
     update_office_clearance,
     upsert_student_affairs_entry,
 )
@@ -43,16 +44,41 @@ def list_students(
     user: dict = Depends(require_roles("staff", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
 ):
+    is_staff = user["role"] == "staff"
+    staff_office = (user.get("office") or "").lower()
+
+    if office:
+        try:
+            requested_office = validate_office(office)
+        except ValidationError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        if is_staff and requested_office != staff_office:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Staff assigned to '{staff_office}' can only access the '{staff_office}' module",
+            )
+        effective_office: Optional[str] = requested_office
+    else:
+        effective_office = staff_office if is_staff else None
+
     try:
         records = list_all_clearances(
             conn,
-            office_filter=office,
+            office_filter=effective_office,
             status_filter=status_filter,
             program_filter=program,
         )
     except ValidationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    return {"count": len(records), "students": records}
+
+    if is_staff:
+        records = [redact_student_for_office(r, staff_office) for r in records]
+
+    return {
+        "count": len(records),
+        "office_scope": staff_office if is_staff else "all",
+        "students": records,
+    }
 
 
 @router.post("/clearances/{student_id}")
@@ -90,6 +116,8 @@ def sign_off_or_hold(
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
+    if user["role"] == "staff":
+        return redact_student_for_office(updated, staff_office)
     return updated
 
 
@@ -168,4 +196,6 @@ def update_student_affairs(
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
+    if user["role"] == "staff":
+        return redact_student_for_office(updated, staff_office)
     return updated

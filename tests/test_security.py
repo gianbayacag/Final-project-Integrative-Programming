@@ -272,3 +272,108 @@ def test_quick_login_presets_and_controls(client, seeded_db, monkeypatch):
         json={"current_password": "TestPass!2026", "new_password": "RotatedPass!99"},
     )
     assert client.post("/api/auth/quick-login", json={"preset": "staff_library"}).status_code == 401
+
+
+def test_strict_office_module_isolation(client):
+    lib_hdr = {"Authorization": f"Bearer {_login(client, 'lib_staff')}"}
+    acct_hdr = {"Authorization": f"Bearer {_login(client, 'acct_staff')}"}
+    osa_hdr = {"Authorization": f"Bearer {_login(client, 'osa_staff')}"}
+    reg_hdr = {"Authorization": f"Bearer {_login(client, 'reg_staff')}"}
+    admin_hdr = {"Authorization": f"Bearer {_login(client, 'hub_admin')}"}
+
+    # 1. Roster redaction & cross-office query blocking
+    assert client.get("/api/staff/students?office=accounting", headers=lib_hdr).status_code == 403
+    lib_roster = client.get("/api/staff/students", headers=lib_hdr).json()
+    assert lib_roster["office_scope"] == "library"
+    assert all(
+        len(s["offices"]) == 1 and s["offices"][0]["office"] == "library" and s["student_affairs_detail"] is None
+        for s in lib_roster["students"]
+    )
+
+    # 2. Analytics isolation (Librarian never receives Accounting unpaid_tuition_php)
+    lib_ov = client.get("/api/analytics/overview", headers=lib_hdr).json()
+    assert lib_ov["scope_office"] == "library"
+    assert len(lib_ov["office_summary"]) == 1
+    assert "unpaid_tuition_php" not in lib_ov["obligation_metrics"]
+    assert "unreturned_books_count" in lib_ov["obligation_metrics"]
+
+    # 3. Official Registrar CSV/JSON/XML exports restricted to Registrar & Admin
+    assert client.get("/api/reports/export?format=csv", headers=lib_hdr).status_code == 403
+    assert client.get("/api/reports/export?format=csv", headers=acct_hdr).status_code == 403
+    assert client.get("/api/reports/export?format=csv", headers=osa_hdr).status_code == 403
+    assert client.get("/api/reports/export?format=csv", headers=reg_hdr).status_code == 200
+    assert client.get("/api/reports/export?format=csv", headers=admin_hdr).status_code == 200
+
+    # 4. Office-scoped signed file imports & reject logs
+    xml_path = STARTER_DIR / "drop_folder" / "library_export_2026-11-20.xml"
+    xml_man = STARTER_DIR / "drop_folder" / "library_export_2026-11-20.xml.manifest.json"
+    csv_path = STARTER_DIR / "drop_folder" / "accounting_balances_2026-11-20.csv"
+    csv_man = STARTER_DIR / "drop_folder" / "accounting_balances_2026-11-20.csv.manifest.json"
+
+    # Librarian blocked from uploading Accounting CSV, allowed for Library XML
+    assert (
+        client.post(
+            "/api/admin/upload-import",
+            headers=lib_hdr,
+            files={
+                "data_file": (csv_path.name, csv_path.read_bytes(), "text/csv"),
+                "manifest_file": (csv_man.name, csv_man.read_bytes(), "application/json"),
+            },
+        ).status_code
+        == 403
+    )
+    lib_imp = client.post(
+        "/api/admin/upload-import",
+        headers=lib_hdr,
+        files={
+            "data_file": (xml_path.name, xml_path.read_bytes(), "application/xml"),
+            "manifest_file": (xml_man.name, xml_man.read_bytes(), "application/json"),
+        },
+    )
+    assert lib_imp.status_code == 200
+    assert len(lib_imp.json()["processed"]) == 1
+
+    # Accounting blocked from uploading Library XML, allowed for Accounting CSV
+    assert (
+        client.post(
+            "/api/admin/upload-import",
+            headers=acct_hdr,
+            files={
+                "data_file": (xml_path.name, xml_path.read_bytes(), "application/xml"),
+                "manifest_file": (xml_man.name, xml_man.read_bytes(), "application/json"),
+            },
+        ).status_code
+        == 403
+    )
+    acct_imp = client.post(
+        "/api/admin/upload-import",
+        headers=acct_hdr,
+        files={
+            "data_file": (csv_path.name, csv_path.read_bytes(), "text/csv"),
+            "manifest_file": (csv_man.name, csv_man.read_bytes(), "application/json"),
+        },
+    )
+    assert acct_imp.status_code == 200
+    assert acct_imp.json()["processed"][0]["accepted"] == 40
+
+    # Scoped reject logs & blocked audit ledger for non-admin staff
+    lib_rej = client.get("/api/admin/reject-log", headers=lib_hdr).json()
+    assert all(r["source"] == "library" for r in lib_rej["rejects"])
+    acct_rej = client.get("/api/admin/reject-log", headers=acct_hdr).json()
+    assert all(r["source"] == "accounting" for r in acct_rej["rejects"])
+    assert client.get("/api/admin/reject-log", headers=osa_hdr).status_code == 403
+    assert client.get("/api/admin/audit-log", headers=lib_hdr).status_code == 403
+
+    # 5. Counter QR slip verification redacts other offices' private financial remarks
+    student_hdr = {"Authorization": f"Bearer {_login(client, '2025-40073')}"}
+    slip = client.get("/api/clearance/slip", headers=student_hdr).json()
+    client.post(
+        "/api/staff/clearances/2025-40073",
+        headers=acct_hdr,
+        json={"office": "accounting", "status": "HOLD", "reason": "Unpaid tuition PHP 9,500.00"},
+    )
+    lib_ver = client.post("/api/clearance/verify", headers=lib_hdr, json={"token": slip["short_code"]}).json()
+    assert lib_ver["revoked"] is True
+    assert "9,500.00" not in lib_ver["revoke_reason"]
+    assert len(lib_ver["student"]["offices"]) == 1
+    assert lib_ver["student"]["offices"][0]["office"] == "library"
