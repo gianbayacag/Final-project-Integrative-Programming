@@ -139,3 +139,51 @@ def test_process_drop_folder_archives_and_writes_log(seeded_db):
     assert (seeded_db["drop_dir"] / "archive" / "library_export_2026-11-20.xml").exists()
     assert (seeded_db["drop_dir"] / "archive" / "accounting_balances_2026-11-20.csv").exists()
     assert len(list(seeded_db["log_dir"].glob("import_*.log"))) == 1
+
+
+def test_analytics_public_and_staff_overview(client):
+    pub = client.get("/api/analytics/public-stats")
+    assert pub.status_code == 200
+    assert pub.json()["total_students"] == 40
+    assert len(pub.json()["office_summary"]) == 4
+
+    student_tok = _login(client, "2026-29417")
+    assert client.get("/api/analytics/overview", headers={"Authorization": f"Bearer {student_tok}"}).status_code == 403
+
+    admin_tok = _login(client, "hub_admin")
+    ov = client.get("/api/analytics/overview", headers={"Authorization": f"Bearer {admin_tok}"})
+    assert ov.status_code == 200
+    data = ov.json()
+    assert data["loa_count"] == 1
+    assert len(data["by_program"]) == 5
+    assert len(data["by_year_level"]) == 4
+
+
+def test_short_code_slip_verification_and_password_change(client):
+    student_tok = _login(client, "2026-29417")
+    slip = client.get("/api/clearance/slip", headers={"Authorization": f"Bearer {student_tok}"}).json()
+
+    staff_tok = _login(client, "lib_staff")
+    verify = client.post(
+        "/api/clearance/verify",
+        headers={"Authorization": f"Bearer {staff_tok}"},
+        json={"token": slip["short_code"]},
+    )
+    assert verify.status_code == 200
+    assert verify.json()["valid"] is True
+
+    # Change password and re-login
+    bad_pw = client.post(
+        "/api/auth/change-password",
+        headers={"Authorization": f"Bearer {student_tok}"},
+        json={"current_password": "wrong", "new_password": "NewPassword!99"},
+    )
+    assert bad_pw.status_code == 401
+
+    ok_pw = client.post(
+        "/api/auth/change-password",
+        headers={"Authorization": f"Bearer {student_tok}"},
+        json={"current_password": "TestPass!2026", "new_password": "NewPassword!99"},
+    )
+    assert ok_pw.status_code == 200
+    assert _login(client, "2026-29417", "NewPassword!99")

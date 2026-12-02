@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.bootstrap import bootstrap_if_empty
 from app.config import get_settings
 from app.db import get_connection, init_db
-from app.routes import admin, auth, clearance, reports, staff
+from app.routes import admin, analytics, auth, clearance, reports, staff
 from app.security import verify_audit_chain
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -35,6 +35,7 @@ app.include_router(clearance.router)
 app.include_router(staff.router)
 app.include_router(reports.router)
 app.include_router(admin.router)
+app.include_router(analytics.router)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

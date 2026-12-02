@@ -95,3 +95,13 @@ CREATE TABLE IF NOT EXISTS clearance_deadlines (
     holidays_json TEXT NOT NULL,
     computed_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS issued_slips (
+    short_code TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL,
+    token TEXT NOT NULL,
+    overall_status TEXT NOT NULL,
+    deadline_date TEXT NOT NULL,
+    issued_at TEXT NOT NULL,
+    FOREIGN KEY(student_id) REFERENCES students(student_id) ON DELETE CASCADE
+);

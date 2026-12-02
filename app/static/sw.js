@@ -1,4 +1,4 @@
-const CACHE_NAME = "dnsc-clearance-hub-v1";
+const CACHE_NAME = "dnsc-clearance-hub-v2";
 const APP_SHELL = [
   "/",
   "/static/styles.css",
@@ -28,7 +28,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;
 
-  // Network-first for API data so clearance status stays fresh, falling back to cache offline
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
       fetch(event.request)
@@ -42,7 +41,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for app shell assets
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );

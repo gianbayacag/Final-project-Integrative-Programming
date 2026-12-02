@@ -15,6 +15,7 @@ from app.security import (
     ValidationError,
     append_audit_log,
     issue_clearance_slip,
+    utc_now_iso,
     verify_clearance_slip_token,
     validate_student_id,
 )
@@ -127,10 +128,27 @@ def get_clearance_slip(
         slip_hmac_key=settings.slip_hmac_key,
         ttl_seconds=settings.slip_ttl_seconds,
     )
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO issued_slips
+            (short_code, student_id, token, overall_status, deadline_date, issued_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            slip["short_code"],
+            clean_id,
+            slip["token"],
+            slip["overall_status"],
+            slip["deadline_date"],
+            utc_now_iso(),
+        ),
+    )
     return {
         **slip,
         "full_name": summary["full_name"],
         "program_code": summary["program_code"],
+        "year_level": summary["year_level"],
+        "offices": summary["offices"],
         "qr_image_data_url": _render_qr_base64(slip["token"]),
     }
 
@@ -142,8 +160,27 @@ def verify_slip(
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
+    raw_input = (body.token or "").strip()
+    if not raw_input:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Slip token or short code is required")
+
+    resolved_token = raw_input
+    short_code_used = ""
+    if raw_input.upper().startswith("DNSC-") and "." not in raw_input:
+        short_code_used = raw_input.upper()
+        stored = conn.execute(
+            "SELECT token FROM issued_slips WHERE short_code = ?",
+            (short_code_used,),
+        ).fetchone()
+        if stored is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid slip: short code '{short_code_used}' not recognized",
+            )
+        resolved_token = stored["token"]
+
     try:
-        payload = verify_clearance_slip_token(body.token.strip(), settings.slip_hmac_key)
+        payload = verify_clearance_slip_token(resolved_token, settings.slip_hmac_key)
     except AuthError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid slip: {exc}") from exc
 
