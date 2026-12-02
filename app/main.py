@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.bootstrap import bootstrap_if_empty
 from app.config import get_settings
 from app.db import get_connection, init_db
 from app.routes import admin, auth, clearance, reports, staff
@@ -18,6 +19,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     init_db(settings.db_path)
+    bootstrap_if_empty(settings)
     yield
 
 

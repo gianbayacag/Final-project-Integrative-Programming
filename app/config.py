@@ -43,8 +43,14 @@ def get_settings() -> Settings:
     if not app_secret or not slip_secret or not import_secret:
         raise RuntimeError(
             "Missing required security secrets (APP_SECRET_KEY, SLIP_HMAC_KEY, IMPORT_HMAC_KEY). "
-            "Copy .env.example to .env and configure all keys."
+            "Configure them in .env or Vercel Environment Variables."
         )
+
+    is_vercel = os.environ.get("VERCEL") == "1"
+    default_db = "/tmp/clearance_hub.db" if is_vercel else "data/clearance_hub.db"
+    default_drop = "/tmp/drop_folder" if is_vercel else "drop_folder"
+    default_logs = "/tmp/logs" if is_vercel else "logs"
+    default_reports = "/tmp/reports_out" if is_vercel else "reports_out"
 
     return Settings(
         app_secret_key=app_secret,
@@ -53,10 +59,10 @@ def get_settings() -> Settings:
         token_ttl_seconds=int(os.environ.get("TOKEN_TTL_SECONDS", "3600")),
         slip_ttl_seconds=int(os.environ.get("SLIP_TTL_SECONDS", "86400")),
         clearance_working_days=int(os.environ.get("CLEARANCE_WORKING_DAYS", "10")),
-        db_path=_resolve_path(os.environ.get("HUB_DB_PATH", "data/clearance_hub.db")),
-        drop_folder_path=_resolve_path(os.environ.get("DROP_FOLDER_PATH", "drop_folder")),
-        log_dir=_resolve_path(os.environ.get("LOG_DIR", "logs")),
-        reports_dir=_resolve_path(os.environ.get("REPORTS_DIR", "reports_out")),
+        db_path=_resolve_path(os.environ.get("HUB_DB_PATH", default_db)),
+        drop_folder_path=_resolve_path(os.environ.get("DROP_FOLDER_PATH", default_drop)),
+        log_dir=_resolve_path(os.environ.get("LOG_DIR", default_logs)),
+        reports_dir=_resolve_path(os.environ.get("REPORTS_DIR", default_reports)),
         registrar_base_url=os.environ.get("REGISTRAR_BASE_URL", "http://127.0.0.1:8001").rstrip("/"),
         registrar_api_key=os.environ.get("REGISTRAR_API_KEY", ""),
         registrar_timeout_seconds=float(os.environ.get("REGISTRAR_TIMEOUT_SECONDS", "5")),
