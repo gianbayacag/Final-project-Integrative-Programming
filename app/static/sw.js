@@ -1,4 +1,4 @@
-const CACHE_NAME = "dnsc-clearance-hub-v2";
+const CACHE_NAME = "dnsc-clearance-hub-v3";
 const APP_SHELL = [
   "/",
   "/static/styles.css",

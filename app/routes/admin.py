@@ -1,16 +1,20 @@
-"""Admin endpoints for Registrar sync, drop-folder import trigger, reject log, and hash-chain audit log."""
+"""Admin endpoints for Registrar sync, drop-folder & browser uploads, tamper check, HOLD summary, and audit logs."""
 
+import json
+import os
+from pathlib import Path
+import shutil
 import sqlite3
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 
 from app.clients.holidays_client import get_or_refresh_deadline
 from app.clients.registrar_client import RegistrarClient, RegistrarClientError, sync_students_to_db
-from app.config import Settings
+from app.config import BASE_DIR, Settings
 from app.deps import get_app_settings, get_db, require_roles
-from app.security import verify_audit_chain
+from app.security import ManifestError, verify_audit_chain, verify_import_manifest
+from scripts.daily_hold_summary import generate_hold_summary
 from scripts.process_drop_folder import process_drop_folder
 from scripts.seed_demo import seed_users
-import os
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -21,24 +25,36 @@ def sync_registrar(
     conn: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ):
-    if not settings.registrar_api_key:
+    students = None
+    sync_source = "registrar_api"
+
+    if settings.registrar_api_key and not (
+        os.environ.get("VERCEL") == "1" and "127.0.0.1" in settings.registrar_base_url
+    ):
+        client = RegistrarClient(
+            base_url=settings.registrar_base_url,
+            api_key=settings.registrar_api_key,
+            timeout_seconds=settings.registrar_timeout_seconds,
+            max_retries=settings.registrar_max_retries,
+        )
+        try:
+            students = client.fetch_all_students(page_size=10)
+        except RegistrarClientError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Registrar sync failed: {exc}",
+            ) from exc
+    elif os.environ.get("VERCEL") == "1":
+        starter_students = BASE_DIR / "starter_kit" / "registrar_students.json"
+        if starter_students.exists():
+            students = json.loads(starter_students.read_text(encoding="utf-8"))["students"]
+            sync_source = "starter_snapshot"
+
+    if students is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="REGISTRAR_API_KEY is not configured in environment",
+            detail="REGISTRAR_API_KEY is not configured or Registrar API unavailable",
         )
-    client = RegistrarClient(
-        base_url=settings.registrar_base_url,
-        api_key=settings.registrar_api_key,
-        timeout_seconds=settings.registrar_timeout_seconds,
-        max_retries=settings.registrar_max_retries,
-    )
-    try:
-        students = client.fetch_all_students(page_size=10)
-    except RegistrarClientError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Registrar sync failed: {exc}",
-        ) from exc
 
     sync_stats = sync_students_to_db(conn, students, actor_username=user["sub"], actor_role=user["role"])
     seed_pw = os.environ.get("SEED_DEFAULT_PASSWORD", "")
@@ -50,7 +66,7 @@ def sync_registrar(
         timeout_seconds=settings.registrar_timeout_seconds,
         force_refresh=True,
     )
-    return {"sync": sync_stats, "accounts_seeded": seeded, "deadline": deadline}
+    return {"source": sync_source, "sync": sync_stats, "accounts_seeded": seeded, "deadline": deadline}
 
 
 @router.post("/run-imports")
@@ -67,6 +83,90 @@ def run_imports(
         actor_username=user["sub"],
     )
     return result
+
+
+@router.post("/upload-import")
+async def upload_and_import(
+    data_file: UploadFile = File(...),
+    manifest_file: UploadFile = File(...),
+    user: dict = Depends(require_roles("admin")),
+    conn: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+):
+    """Upload an XML/CSV export and its .manifest.json directly from the UI and run R14+R9 import."""
+    safe_data_name = Path(data_file.filename or "").name
+    safe_manifest_name = Path(manifest_file.filename or "").name
+    if not safe_data_name.lower().endswith((".xml", ".csv")):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="data_file must be .xml or .csv")
+    if safe_manifest_name != f"{safe_data_name}.manifest.json":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"manifest_file must be named '{safe_data_name}.manifest.json'",
+        )
+
+    data_bytes = await data_file.read()
+    manifest_bytes = await manifest_file.read()
+    if len(data_bytes) > 2_000_000 or len(manifest_bytes) > 200_000:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 2 MB limit")
+
+    settings.drop_folder_path.mkdir(parents=True, exist_ok=True)
+    (settings.drop_folder_path / safe_data_name).write_bytes(data_bytes)
+    (settings.drop_folder_path / safe_manifest_name).write_bytes(manifest_bytes)
+
+    result = process_drop_folder(
+        drop_dir=settings.drop_folder_path,
+        conn=conn,
+        hmac_key=settings.import_hmac_key,
+        log_dir=settings.log_dir,
+        actor_username=user["sub"],
+    )
+    return result
+
+
+@router.post("/run-tamper-test")
+def run_tamper_test(
+    _user: dict = Depends(require_roles("admin")),
+    conn: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+):
+    """Run starter_kit/tamper_tests verification to prove tampered exports are rejected before import (R14)."""
+    tamper_dir = BASE_DIR / "starter_kit" / "tamper_tests"
+    csv_path = tamper_dir / "accounting_balances_2026-11-20.csv"
+    manifest_path = tamper_dir / "accounting_balances_2026-11-20.csv.manifest.json"
+    if not csv_path.exists() or not manifest_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Starter tamper_tests files missing")
+
+    try:
+        verify_import_manifest(csv_path, manifest_path, settings.import_hmac_key, conn)
+        return {"rejected": False, "file": csv_path.name, "reason": "Unexpectedly accepted"}
+    except ManifestError as exc:
+        return {"rejected": True, "file": csv_path.name, "reason": str(exc)}
+
+
+@router.get("/hold-summary")
+def get_hold_summary(
+    download: str = Query(default=""),
+    _user: dict = Depends(require_roles("staff", "admin")),
+    conn: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+):
+    """Generate and return or download the daily 'students on HOLD' summary per office (R2)."""
+    res = generate_hold_summary(conn, settings.reports_dir, settings.log_dir)
+    if download == "txt":
+        body = Path(res["txt_path"]).read_text(encoding="utf-8")
+        return Response(
+            content=body,
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{Path(res["txt_path"]).name}"'},
+        )
+    if download == "json":
+        body = Path(res["json_path"]).read_text(encoding="utf-8")
+        return Response(
+            content=body,
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{Path(res["json_path"]).name}"'},
+        )
+    return json.loads(Path(res["json_path"]).read_text(encoding="utf-8"))
 
 
 @router.get("/audit-log")

@@ -22,6 +22,13 @@ class ClearanceUpdateRequest(BaseModel):
     reason: str = ""
 
 
+class BulkClearanceRequest(BaseModel):
+    student_ids: list[str]
+    office: str
+    status: str
+    reason: str = ""
+
+
 class StudentAffairsRequest(BaseModel):
     org_memberships: str = ""
     unreturned_equipment: int = 0
@@ -84,6 +91,51 @@ def sign_off_or_hold(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     return updated
+
+
+@router.post("/bulk-clearances")
+def bulk_sign_off_or_hold(
+    body: BulkClearanceRequest,
+    user: dict = Depends(require_roles("staff", "admin")),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    if not body.student_ids or len(body.student_ids) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide between 1 and 100 student_ids",
+        )
+    try:
+        requested_office = validate_office(body.office)
+    except ValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    staff_office = (user.get("office") or "").lower()
+    if user["role"] == "staff" and staff_office != requested_office:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Staff assigned to '{staff_office}' cannot modify '{requested_office}' clearance",
+        )
+
+    updated_ids: list[str] = []
+    for sid in body.student_ids:
+        try:
+            update_office_clearance(
+                conn,
+                student_id=sid,
+                office=requested_office,
+                status=body.status,
+                reason=body.reason,
+                actor_username=user["sub"],
+                actor_role=user["role"],
+                actor_office=staff_office or "all",
+            )
+            updated_ids.append(sid)
+        except ValidationError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    return {"updated_count": len(updated_ids), "office": requested_office, "status": body.status.upper(), "student_ids": updated_ids}
 
 
 @router.post("/student-affairs/{student_id}")

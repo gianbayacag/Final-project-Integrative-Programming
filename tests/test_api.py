@@ -187,3 +187,52 @@ def test_short_code_slip_verification_and_password_change(client):
     )
     assert ok_pw.status_code == 200
     assert _login(client, "2026-29417", "NewPassword!99")
+
+
+def test_bulk_clearances_and_rbac(client):
+    lib_tok = _login(client, "lib_staff")
+    forbidden = client.post(
+        "/api/staff/bulk-clearances",
+        headers={"Authorization": f"Bearer {lib_tok}"},
+        json={"student_ids": ["2026-29417"], "office": "accounting", "status": "CLEARED"},
+    )
+    assert forbidden.status_code == 403
+
+    ok = client.post(
+        "/api/staff/bulk-clearances",
+        headers={"Authorization": f"Bearer {lib_tok}"},
+        json={"student_ids": ["2026-29417", "2023-25851"], "office": "library", "status": "CLEARED", "reason": "Bulk OK"},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["updated_count"] == 2
+
+
+def test_admin_upload_tamper_test_and_hold_summary(client):
+    admin_tok = _login(client, "hub_admin")
+    hdr = {"Authorization": f"Bearer {admin_tok}"}
+
+    tamper = client.post("/api/admin/run-tamper-test", headers=hdr)
+    assert tamper.status_code == 200
+    assert tamper.json()["rejected"] is True
+
+    csv_path = STARTER_DIR / "drop_folder" / "accounting_balances_2026-11-20.csv"
+    man_path = STARTER_DIR / "drop_folder" / "accounting_balances_2026-11-20.csv.manifest.json"
+    upload = client.post(
+        "/api/admin/upload-import",
+        headers=hdr,
+        files={
+            "data_file": (csv_path.name, csv_path.read_bytes(), "text/csv"),
+            "manifest_file": (man_path.name, man_path.read_bytes(), "application/json"),
+        },
+    )
+    assert upload.status_code == 200
+    assert len(upload.json()["processed"]) == 1
+    assert upload.json()["processed"][0]["accepted"] == 40
+
+    hold_json = client.get("/api/admin/hold-summary", headers=hdr)
+    assert hold_json.status_code == 200
+    assert hold_json.json()["counts"]["accounting"] == 21
+
+    hold_txt = client.get("/api/admin/hold-summary?download=txt", headers=hdr)
+    assert hold_txt.status_code == 200
+    assert "Daily Students on HOLD Summary" in hold_txt.text
